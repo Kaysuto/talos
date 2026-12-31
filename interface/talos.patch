@@ -1,0 +1,1961 @@
+diff --git a/apps/web/index.html b/apps/web/index.html
+index 1a4a0e5f..574408b4 100644
+--- a/apps/web/index.html
++++ b/apps/web/index.html
+@@ -7,9 +7,7 @@
+       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+     />
+     <meta name="theme-color" content="#000000" />
+-    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+-    <link rel="manifest" href="/manifest.webmanifest" />
++    <link rel="icon" type="image/svg+xml" href="/src/talos/talos.svg" />
+     <script>
+       (() => {
+         const LIGHT_BACKGROUND = "#ffffff";
+@@ -735,13 +733,13 @@
+       if (desktopDisplayName) document.title = desktopDisplayName;
+     </script>
+     <!-- vite.config.ts stamps the web build's channel into this title. -->
+-    <title>T3 Code</title>
++    <title>Talos</title>
+   </head>
+   <body>
+     <div id="root">
+       <div id="boot-shell">
+-        <div id="boot-shell-card" aria-label="T3 Code splash screen">
+-          <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="T3 Code" />
++        <div id="boot-shell-card" aria-label="Talos splash screen">
++          <img id="boot-shell-logo" src="/src/talos/talos.svg" alt="Talos" />
+           <div id="boot-shell-progress" hidden>
+             <p id="boot-shell-progress-title">Finishing update</p>
+             <div id="boot-shell-progress-track" aria-hidden="true">
+@@ -753,7 +751,7 @@
+               ><span id="boot-shell-progress-elapsed" aria-hidden="true"></span>
+             </p>
+             <p id="boot-shell-progress-hint" hidden>
+-              This step can take a while with a lot of chat history. T3 Code opens when it's done.
++              This step can take a while with a lot of chat history. Talos opens when it's done.
+             </p>
+           </div>
+         </div>
+diff --git a/apps/web/src/branding.ts b/apps/web/src/branding.ts
+index 2857c743..df42d0b7 100644
+--- a/apps/web/src/branding.ts
++++ b/apps/web/src/branding.ts
+@@ -19,16 +19,17 @@ const hostedAppChannel = import.meta.env.VITE_HOSTED_APP_CHANNEL?.trim().toLower
+ export const HOSTED_APP_CHANNEL =
+   hostedAppChannel === "latest" || hostedAppChannel === "nightly" ? hostedAppChannel : null;
+ export const HOSTED_APP_CHANNEL_LABEL = resolveHostedAppChannelLabel(HOSTED_APP_CHANNEL);
+-export const APP_BASE_NAME = injectedDesktopAppBranding?.baseName ?? "T3 Code";
++export const APP_BASE_NAME = "Talos";
+ export const APP_STAGE_LABEL =
+   injectedDesktopAppBranding?.stageLabel ??
+   resolveWebAppStageLabel({
+     hostedAppChannel: HOSTED_APP_CHANNEL,
+     development: import.meta.env.DEV,
+   });
+-export const APP_DISPLAY_NAME =
+-  injectedDesktopAppBranding?.displayName ??
+-  formatAppDisplayName({ baseName: APP_BASE_NAME, stageLabel: APP_STAGE_LABEL });
++export const APP_DISPLAY_NAME = formatAppDisplayName({
++  baseName: APP_BASE_NAME,
++  stageLabel: APP_STAGE_LABEL,
++});
+ export const APP_VERSION = import.meta.env.APP_VERSION || "0.0.0";
+ export const DESKTOP_DOWNLOAD_URL = "https://t3.codes/download";
+ // Redirects to the App Store or Google Play to match the phone that opens it.
+diff --git a/apps/web/src/components/AppSidebarLayout.tsx b/apps/web/src/components/AppSidebarLayout.tsx
+index 2ba9a7b4..eab29d2a 100644
+--- a/apps/web/src/components/AppSidebarLayout.tsx
++++ b/apps/web/src/components/AppSidebarLayout.tsx
+@@ -511,7 +511,7 @@ export function AppSidebarLayout({
+               }}
+               style={windowControlsInsetStyle}
+             >
+-              <ThreadSidebar routeReveal={sidebarRouteReveal} />
++              <ThreadSidebar routeReveal={sidebarRouteReveal} talos />
+               <SidebarRail onDoubleClick={resetSidebarWidth} />
+             </Sidebar>
+           </>
+diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
+index c2dc3f3c..eda2098a 100644
+--- a/apps/web/src/components/ChatView.tsx
++++ b/apps/web/src/components/ChatView.tsx
+@@ -4240,7 +4240,10 @@ export default function ChatView(props: ChatViewProps) {
+               activeThreadEnvironmentId={activeThread.environmentId}
+               activeThreadId={activeThread.id}
+               isServerThread={isServerThread}
+-              activeThreadTitle={activeThread.title}
++              activeThreadTitle={isServerThread ? activeThread.title : gt`New thread`}
++              filLie={childSubagentShells.find(
++                (fil) => fil.archivedAt === null && fil.lineage.parentThreadId === activeThread.id,
++              )}
+               activeThreadLinkOrigin={
+                 activeThreadShell?.linkOrigin == null
+                   ? null
+diff --git a/apps/web/src/components/NoProjectsHero.tsx b/apps/web/src/components/NoProjectsHero.tsx
+index 3caafef6..db0ac7f7 100644
+--- a/apps/web/src/components/NoProjectsHero.tsx
++++ b/apps/web/src/components/NoProjectsHero.tsx
+@@ -1,4 +1,5 @@
+ import { workspaceAreaProps } from "../lib/workspaceFocus";
++import { SignatureTalos } from "../talos/SignatureTalos";
+ import { T, useGT } from "gt-react";
+ import { MessageSquareDashedIcon, PlusIcon } from "lucide-react";
+ 
+@@ -30,6 +31,7 @@ export function NoProjectsHero() {
+         <Empty size="hero" className="flex-1">
+           <div className="w-full max-w-lg px-8 py-12">
+             <EmptyHeader className="max-w-none">
++              <SignatureTalos accueil />
+               <EmptyTitle>
+                 <T>What should we work on?</T>
+               </EmptyTitle>
+diff --git a/apps/web/src/components/RightPanelTabs.browser.test.tsx b/apps/web/src/components/RightPanelTabs.browser.test.tsx
+index 848da698..629687ad 100644
+--- a/apps/web/src/components/RightPanelTabs.browser.test.tsx
++++ b/apps/web/src/components/RightPanelTabs.browser.test.tsx
+@@ -157,6 +157,30 @@ async function pressModT() {
+ }
+ 
+ describe("add surface launcher", () => {
++  it("fait défiler les outils au clavier et ignore ceux qui sont indisponibles", async () => {
++    const onAddTerminal = vi.fn();
++    await using screen = await render(
++      <div style={{ height: 200 }}>
++        {panel(DIFF_SURFACE, [], {
++          open: true,
++          activeSurfaceId: null,
++          browserAvailable: false,
++          onAddTerminal,
++        })}
++      </div>,
++    );
++    const liste = screen.getByRole("group", { name: "Open a surface" }).element();
++    await act(() => liste.focus());
++    await userEvent.keyboard("{ArrowUp}");
++    const dernier = screen.getByRole("button", { name: /^Device/ });
++    await expect.element(dernier).toHaveFocus();
++    expect(dernier.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
++      liste.getBoundingClientRect().bottom,
++    );
++    await userEvent.keyboard("{ArrowDown}{Enter}");
++    expect(onAddTerminal).toHaveBeenCalledTimes(1);
++  });
++
+   it("keeps menu focus and surface shortcuts working when Mod+T is pressed again while the Add menu is open", async () => {
+     using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+     const onAddFiles = vi.fn();
+diff --git a/apps/web/src/components/RightPanelTabs.tsx b/apps/web/src/components/RightPanelTabs.tsx
+index 0933370c..a8c4ac96 100644
+--- a/apps/web/src/components/RightPanelTabs.tsx
++++ b/apps/web/src/components/RightPanelTabs.tsx
+@@ -49,6 +49,7 @@ import {
+   FileDiff,
+   Files,
+   Globe2,
++  LayoutGrid,
+   MessagesSquare,
+   Plus,
+   TerminalSquare,
+@@ -511,14 +512,22 @@ function RightPanelEmptyState(props: {
+   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+     if (availableActions.length === 0) return;
++    const viser = (index: number) => {
++      setHighlight(index);
++      // Le focus fait défiler la liste et annonce l’outil choisi, même en fenêtre basse.
++      const outils = event.currentTarget.querySelectorAll<HTMLButtonElement>(
++        'button[data-talos="outil"]',
++      );
++      outils[index]?.focus();
++    };
+     if (event.key === "ArrowDown" || event.key === "ArrowRight") {
+       event.preventDefault();
+-      setHighlight((highlightIndex + 1) % availableActions.length);
++      viser((highlightIndex + 1) % availableActions.length);
+       return;
+     }
+     if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
+       event.preventDefault();
+-      setHighlight(
++      viser(
+         highlightIndex === -1
+           ? availableActions.length - 1
+           : (highlightIndex - 1 + availableActions.length) % availableActions.length,
+@@ -553,6 +562,7 @@ function RightPanelEmptyState(props: {
+       onKeyDown={handleKeyDown}
+       role="group"
+       aria-label={gt`Open a surface`}
++      data-talos="outils"
+       data-surface-launcher-keys={
+         props.open ? availableActions.map((action) => action.shortcut).join("") : undefined
+       }
+@@ -562,7 +572,8 @@ function RightPanelEmptyState(props: {
+       )}
+     >
+       <div className="w-full max-w-xs py-6">
+-        <h3 className="mb-3 text-center font-medium text-foreground text-sm">
++        <h3 className="flex items-center">
++          <LayoutGrid size={17} aria-hidden />
+           <T>Open a surface</T>
+         </h3>
+         <div className="flex flex-col gap-0.5">
+@@ -580,6 +591,8 @@ function RightPanelEmptyState(props: {
+               >
+                 <button
+                   type="button"
++                  data-talos="outil"
++                  data-highlighted={isHighlighted(action) || undefined}
+                   onPointerEnter={"onPreload" in action ? action.onPreload : undefined}
+                   onFocus={"onPreload" in action ? action.onPreload : undefined}
+                   onClick={action.onClick}
+@@ -638,6 +651,7 @@ function RightPanelEmptyState(props: {
+                     role="button"
+                     tabIndex={0}
+                     aria-disabled="true"
++                    data-talos="outil"
+                     className="flex h-8 w-full cursor-default items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm opacity-50"
+                   >
+                     {actionIcon(action, "size-4")}
+diff --git a/apps/web/src/components/Sidebar.browser.test.tsx b/apps/web/src/components/Sidebar.browser.test.tsx
+index 32047c88..0fe400c4 100644
+--- a/apps/web/src/components/Sidebar.browser.test.tsx
++++ b/apps/web/src/components/Sidebar.browser.test.tsx
+@@ -15,7 +15,13 @@ import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
+ import { sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
+ import * as shelfHooks from "../state/olderSettledShelf";
+ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+-import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
++import {
++  EnvironmentId,
++  MessageId,
++  ProjectId,
++  RunId,
++  ThreadId,
++} from "@t3tools/contracts/baseSchemas";
+ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+ import { IssueTrackerKind } from "@t3tools/contracts/issue";
+ import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+@@ -24,6 +30,7 @@ import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+ import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
+ import { isMacPlatform } from "@t3tools/shared/keybindings";
+ import * as AsyncResult from "effect/reactivity/AsyncResult";
++import * as Effect from "effect/Effect";
+ import { describe, expect, it, vi } from "vite-plus/test";
+ import { page, userEvent } from "vite-plus/test/browser";
+ import { useState } from "react";
+@@ -31,7 +38,8 @@ import { useState } from "react";
+ import { act, fakeTimers, render, stubGlobal } from "../../test/render";
+ import { openCommandPalette } from "../commandPaletteBus";
+ import { DraftId, useComposerDraftStore } from "../composerDraftStore";
+-import { makeThreadFixture } from "../test-fixtures";
++import { makeThreadFixture, makeThreadProjectionFixture } from "../test-fixtures";
++import { attendReponse } from "../talos/FilsTalos";
+ import { useHandleNewThread } from "../hooks/useHandleNewThread";
+ import { useNowMinute } from "../hooks/useNowMinute";
+ import { __setClientSettingsForTests, getClientSettings } from "../hooks/useSettings";
+@@ -45,7 +53,8 @@ import {
+   useServerConfigEnvironmentIds,
+ } from "../state/entities";
+ import { projectFaviconUrlAtom } from "../state/assets";
+-import { useEnvironmentIdentities } from "../state/environments";
++import { useConnectedEnvironmentIds, useEnvironmentIdentities } from "../state/environments";
++import { lireMessagesTalos } from "../state/orchestration";
+ import { useOrchestrationCommand } from "../state/use-orchestration-command";
+ import { useThreadRunningTerminalIds } from "../state/terminalSessions";
+ import { useTerminalUiStateStore } from "../terminalUiStateStore";
+@@ -157,6 +166,118 @@ describe("sidebar header new thread", () => {
+   });
+ });
+ 
++it.each([
++  ["La page est prête.\n\n**Quelle variante préfères-tu ?**", true],
++  ["Confirme-moi la branche à utiliser.", true],
++  ["Quel déploiement préfères-tu ?\n\n1. Préproduction\n2. Production", true],
++  ["Should I publish this change?", true],
++  ["Le build est passé.", false],
++  ["Pourquoi ? Le port était déjà pris.", false],
++  ["L’agent a demandé « On continue ? »", false],
++  ["Voir [le guide](https://exemple.fr/?a=b).", false],
++  ["Voici un exemple.\n```ts\n// Continuer ?\n```", false],
++  ["> Tu valides ?", false],
++  ["## Et ensuite ?", false],
++])("Talos détecte une demande en fin de réponse pour %s", (texte, attendu) => {
++  expect(attendReponse(texte)).toBe(attendu);
++});
++
++it("Talos sépare les demandes des réponses non lues sans modifier les préférences", async () => {
++  using stack = new DisposableStack();
++  const avant = getClientSettings();
++  const projet = project("studio");
++  vi.mocked(useProjects).mockReturnValue([projet]);
++  vi.mocked(useConnectedEnvironmentIds).mockReturnValue([projet.environmentId]);
++  stack.defer(() => vi.mocked(useConnectedEnvironmentIds).mockRestore());
++  const projection = makeThreadProjectionFixture();
++  using lectures = vi.spyOn(lireMessagesTalos, "run").mockImplementation((_, { input }) => {
++    const threadId = input.threadId;
++    const index = threadId.split("-").at(-1);
++    const message = {
++      id: MessageId.make("reponse"),
++      threadId,
++      runId: RunId.make(`tour-${index}`),
++      nodeId: null,
++      role: "assistant",
++      createdBy: "agent",
++      creationSource: "provider",
++      text: index === "0" ? "La vérification est terminée." : "Tu valides ?",
++      streaming: false,
++      attachments: [],
++      createdAt: projection.updatedAt,
++      updatedAt: projection.updatedAt,
++    } as const;
++    return Effect.succeed({
++      ...projection,
++      messages: [
++        {
++          ...message,
++          id: MessageId.make("ancienne"),
++          runId: RunId.make("ancien"),
++          text: "On continue ?",
++        },
++        message,
++      ],
++    });
++  });
++  const termine = (index: number): EnvironmentThreadShell => ({
++    ...threadShell(projet.id, index),
++    lastVisitedAt: "2026-06-20T00:00:00.000Z",
++    latestRun: {
++      runId: RunId.make(`tour-${index}`),
++      status: "completed",
++      requestedAt: "2026-06-20T00:00:00.000Z",
++      startedAt: "2026-06-20T00:00:00.000Z",
++      completedAt: "2026-06-20T00:02:00.000Z",
++      assistantMessageId: null,
++    },
++  });
++  vi.mocked(useQuietThreadShells).mockReturnValue([
++    termine(0),
++    { ...termine(1), hasPendingUserInput: true },
++    { ...threadShell(projet.id, 2), hasPendingApprovals: true },
++    { ...termine(3), lastVisitedAt: "2026-06-20T00:03:00.000Z" },
++    { ...termine(4), settledOverride: "settled" },
++    { ...termine(5), snoozedUntil: "2099-06-20T00:05:00.000Z" },
++    { ...termine(6), remoteWorking: true },
++    { ...termine(7), archivedAt: "2026-06-20T00:03:00.000Z" },
++    termine(8),
++  ]);
++  stack.defer(() => vi.mocked(useProjects).mockRestore());
++  stack.defer(() => vi.mocked(useQuietThreadShells).mockRestore());
++  await using screen = await render(
++    <SidebarProvider>
++      <Sidebar talos routeReveal={{ observedKey: null, pendingKey: null }} />
++    </SidebarProvider>,
++  );
++  await expect.element(screen.getByText("Thread 0").first()).toBeVisible();
++  await userEvent.click(screen.getByRole("button", { name: /Your turn\s*4/ }));
++  await expect.element(screen.getByText("Thread 0")).not.toBeInTheDocument();
++  await expect.element(screen.getByText("Thread 1").first()).toBeVisible();
++  await expect.element(screen.getByText("Thread 2").first()).toBeVisible();
++  await expect.element(screen.getByText("Thread 3").first()).toBeVisible();
++  await expect.element(screen.getByText("Thread 8").first()).toBeVisible();
++  expect(lectures).toHaveBeenCalledTimes(3);
++  await userEvent.click(screen.getByRole("button", { name: /To review\s*1/ }));
++  await expect.element(screen.getByText("Thread 0").first()).toBeVisible();
++  await expect.element(screen.getByText("Thread 1")).not.toBeInTheDocument();
++  await expect.element(screen.getByText("Thread 3")).not.toBeInTheDocument();
++  await expect.element(screen.getByText("Thread 8")).not.toBeInTheDocument();
++  vi.mocked(useQuietThreadShells).mockReturnValue([
++    { ...termine(0), lastVisitedAt: "2026-06-20T00:04:00.000Z" },
++  ]);
++  await screen.rerender(
++    <SidebarProvider>
++      <Sidebar talos routeReveal={{ observedKey: null, pendingKey: null }} />
++    </SidebarProvider>,
++  );
++  await expect.element(screen.getByText("Nothing to review")).toBeVisible();
++  await userEvent.click(screen.getByRole("button", { name: "Projects", exact: true }));
++  await expect.element(screen.getByText("Thread 0").first()).toBeVisible();
++  expect(getClientSettings().boringSidebarEnabled).toBe(avant.boringSidebarEnabled);
++  expect(getClientSettings().sidebarRowLayout).toEqual(avant.sidebarRowLayout);
++});
++
+ it("hides and restores an environment's threads and drafts from the project picker", async () => {
+   using stack = new DisposableStack();
+   const style = document.createElement("style");
+diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
+index 51e10970..47b06b39 100644
+--- a/apps/web/src/components/Sidebar.tsx
++++ b/apps/web/src/components/Sidebar.tsx
+@@ -80,6 +80,7 @@ import {
+   scopedThreadKey,
+ } from "@t3tools/client-runtime/environment";
+ import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
++import { useFilsTalos, FilsLies, VuesTalos, type VueTalos } from "../talos/FilsTalos";
+ 
+ import { ChevronDownIcon, ListFilterIcon, PlusIcon, XIcon } from "lucide-react";
+ import {
+@@ -533,6 +534,8 @@ function routeThreadOnly(
+ 
+ // Separate hooks cache maps independently of later Sidebar hooks and preserve dnd-kit inputs.
+ function useSidebarThreads(input: {
++  readonly snoozeWakeClock: number;
++  readonly filtreTalos: boolean;
+   readonly projectScopeKey: string | null;
+   readonly scopedProjectKeys: ReadonlySet<string> | null;
+   readonly serverConfigs: ReadonlySet<EnvironmentId>;
+@@ -568,8 +571,6 @@ function useSidebarThreads(input: {
+     inboxReturns.subscribe,
+     inboxReturns.getSnapshot,
+   );
+-  // Minute-quantized clocks would delay second-precise snooze wakes by up to a minute.
+-  const snoozeWakeClock = useSnoozeWakeClock(threads);
+   const [settledShelfExpanded, setSettledShelfExpanded] = useLocalStorage(
+     SETTLED_SHELF_EXPANDED_KEY,
+     false,
+@@ -610,17 +611,19 @@ function useSidebarThreads(input: {
+     optimisticDrop,
+     workingShelfEnabled,
+     sortActiveBySend: folderGroups !== null,
+-    clockKey: `${snoozeWakeClock}:${inboxReturnsVersion}`,
++    clockKey: `${input.snoozeWakeClock}:${inboxReturnsVersion}`,
+   });
+ 
+   const { pinnedThreads, activeThreads, workingThreads, snoozedThreads, settledThreads } =
+     partition;
+   // Older settled threads load in pages; the shelf lists them only as far as they are loaded.
+   const olderSettledShelf = useOlderSettledShelf({
+-    scopes: resolveOlderSettledScopes({
+-      environmentIds: [...serverConfigs.keys()],
+-      scopedProjectKeys,
+-    }),
++    scopes: input.filtreTalos
++      ? []
++      : resolveOlderSettledScopes({
++          environmentIds: [...serverConfigs.keys()],
++          scopedProjectKeys,
++        }),
+     expanded: settledShelfExpanded,
+     visibleCount: settledVisibleCount,
+   });
+@@ -1011,7 +1014,13 @@ function readRouteThreadKey(router: AnyRouter): string | null {
+   return ref === null ? null : scopedThreadKey(ref);
+ }
+ 
+-export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
++export default function Sidebar({
++  routeReveal,
++  talos = false,
++}: {
++  routeReveal: SidebarRouteReveal;
++  talos?: boolean;
++}) {
+   const gt = useGT();
+   const messages = useMessages();
+   const excludedIds = useUiStateStore((store) => store.sidebarExcludedEnvironmentIds);
+@@ -1101,11 +1110,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+       );
+     },
+   });
+-  const boringSidebarEnabled = useClientSettings((settings) => settings.boringSidebarEnabled);
++  const [vueTalos, setVueTalos] = useState<VueTalos>("projets");
++  const dossiers = useClientSettings((settings) => settings.boringSidebarEnabled);
++  const multiligne = useClientSettings((settings) => settings.boringSidebarMultilineRows);
+   const manualProjectOrder = useClientSettings(
+     (settings) => settings.sidebarProjectSortOrder === "manual",
+   );
+-  const folderRowsMultiline = useClientSettings((settings) => settings.boringSidebarMultilineRows);
+   const groupTintEnabled = useClientSettings((settings) => settings.sidebarThreadGroupTint);
+   const storedRowLayout = useClientSettings((settings) => settings.sidebarRowLayout);
+   const newThreadContext = useHandleNewThread();
+@@ -1236,6 +1246,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+   const isSearchingThreads = threadSearchQuery.trim().length > 0;
+   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
+   const showThreadList = !isSearchingThreads && !showRecentSearches;
++  const filtreTalos = talos && vueTalos !== "projets" && showThreadList;
++  const boringSidebarEnabled = talos ? !filtreTalos : dossiers;
+   const allThreads = useQuietThreadShells(isSearchingThreads);
+   const threads =
+     excludedEnvironmentIds.size === 0
+@@ -1360,6 +1372,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+     setDepartingThreadKey((current) => (current === threadKey ? null : current));
+   const showProjectEnvironments = projectGroupsSpanEnvironments(projectGroups);
+   const rowLayout = resolveSidebarRowLayout(storedRowLayout);
++  // Une même horloge réintègre les fils en pause dans les trois vues.
++  const snoozeWakeClock = useSnoozeWakeClock(listedThreads);
++  const { demandes, aRelire, questions, enfants } = useFilsTalos(
++    talos ? listedThreads : EMPTY_THREADS,
++    delegatedUnderParent,
++    scopedProjectKeys,
++    connectedEnvironmentIds,
++    snoozeWakeClock,
++  );
++  const selectionTalos = vueTalos === "lecture" ? aRelire : demandes;
+   const scopedProjectRefs = scopedProjectGroups.flatMap((project) => project.memberProjectRefs);
+   const searchEnvironmentLabels =
+     environmentLabelById.size > 1
+@@ -1513,12 +1535,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+     pinnedKeys,
+     activeKeys,
+   } = useSidebarThreads({
++    snoozeWakeClock,
++    filtreTalos,
+     projectScopeKey,
+     scopedProjectKeys,
+     serverConfigs,
+     connectedEnvironmentIds,
+     optimisticDrop,
+-    threads: listedThreads,
++    threads: filtreTalos ? selectionTalos : listedThreads,
+     delegatedUnderParent,
+     routeRowThreadKey,
+     departingThreadKey,
+@@ -3847,6 +3871,19 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+               searchHighlight={searchHighlight}
+               onClearSearch={clearThreadSearch}
+             />
++            {talos && (
++              <VuesTalos
++                vue={vueTalos}
++                demandes={demandes.length}
++                lecture={aRelire.length}
++                choisir={(choix) => {
++                  clearThreadSearch();
++                  clearSelection();
++                  scrollSidebarToTop(sidebarContentRef.current);
++                  setVueTalos(choix);
++                }}
++              />
++            )}
+             {scopedProjectGroups.length > 0 && !showEmptyState ? (
+               <div className="mt-1 flex px-2">
+                 <SharedTooltipTrigger
+@@ -3957,7 +3994,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+             )
+           ) : null}
+           {/* A scope can hide every active thread; say so even when its project still has settled ones. */}
+-          {showEmptyState ? (
++          {filtreTalos && selectionTalos.length === 0 ? (
++            <p data-talos="vide">
++              {vueTalos === "lecture" ? <T>Nothing to review</T> : <T>No pending requests</T>}
++            </p>
++          ) : showEmptyState ? (
+             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
+               {projects.length === 0 ? (
+                 <>
+@@ -4073,15 +4114,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+                       const rowVariant = outline
+                         ? "outline"
+                         : folderRow
+-                          ? folderRowsMultiline
++                          ? !talos && multiligne
+                             ? "folder-multiline"
+                             : "folder"
+-                          : isCard
++                          : isCard && !filtreTalos
+                             ? "card"
+                             : "slim";
+                       return (
+                         <MemoSortableThreadRow
+                           key={threadKey}
++                          questionTalos={questions.has(threadKey)}
+                           sortableId={threadKey}
+                           contextDrag={isContextDrag}
+                           sortableDisabled={
+@@ -4191,7 +4233,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+                     const items: ReactNode[] = [
+                       <SidebarDraftBlock
+                         key="draft-sessions"
+-                        draftIds={draftIds}
++                        draftIds={filtreTalos ? EMPTY_DRAFT_IDS : draftIds}
+                         routeDraftComposer={routeDraftComposer}
+                         terminalLabels={draftTerminalLabels}
+                         jumpLabelByDraftId={draftJumpLabelById}
+@@ -4317,6 +4359,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+                           );
+                           for (const thread of folder.threads) {
+                             items.push(renderThreadRow(thread, "active", folderRow));
++                            const cle = threadShellKey(thread);
++                            if (enfants.has(cle)) {
++                              items.push(
++                                <FilsLies
++                                  key={`talos:${cle}`}
++                                  parent={cle}
++                                  enfants={enfants}
++                                  courant={routeThreadRef && scopedThreadKey(routeThreadRef)}
++                                  ouvrir={navigateToThread}
++                                />,
++                              );
++                            }
+                           }
+                           if (showMore || folder.canShowLess) {
+                             items.push(
+@@ -4425,6 +4479,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+                           );
+                           break;
+                         case "settled-header":
++                          if (talos && settledCount === 0 && !from && !olderSettledFailed) break;
+                           items.push(
+                             <SidebarSectionHeader
+                               key="settled-shelf-header"
+@@ -4507,7 +4562,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
+           ) : null}
+         </SidebarGroup>
+       </SidebarContent>
+-      <SidebarChromeFooter isElectron={isElectron} />
++      <SidebarChromeFooter
++        isElectron={isElectron}
++        environnement={viewed?.environmentId ?? primaryEnvironmentId}
++      />
+     </SidebarFolderDrop>
+   );
+ }
+diff --git a/apps/web/src/components/T3Wordmark.tsx b/apps/web/src/components/T3Wordmark.tsx
+index b70b6082..46fde4c5 100644
+--- a/apps/web/src/components/T3Wordmark.tsx
++++ b/apps/web/src/components/T3Wordmark.tsx
+@@ -4,7 +4,7 @@ import { T3_WORDMARK_PATH } from "./t3WordmarkPath";
+ 
+ export function T3Wordmark(props: SVGProps<SVGSVGElement>) {
+   return (
+-    <svg {...props} viewBox="15.5309 37 94.3941 56.96" xmlns="http://www.w3.org/2000/svg">
++    <svg {...props} viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+       <path d={T3_WORDMARK_PATH} fill="currentColor" />
+     </svg>
+   );
+diff --git a/apps/web/src/components/chat/ChatHeader.tsx b/apps/web/src/components/chat/ChatHeader.tsx
+index 5bbb6fe4..d097d9a3 100644
+--- a/apps/web/src/components/chat/ChatHeader.tsx
++++ b/apps/web/src/components/chat/ChatHeader.tsx
+@@ -15,7 +15,9 @@ import {
+ } from "@t3tools/client-runtime/state/runtime";
+ import { T, useGT, useMessages, Var } from "gt-react";
+ import { scratchProjectDefaultLabel } from "@t3tools/client-runtime/state/scratch-project-title";
+-import { ChevronDownIcon } from "lucide-react";
++import { ChevronDownIcon, PlusIcon, MessagesSquareIcon } from "lucide-react";
++import { Link } from "@tanstack/react-router";
++import { buildThreadRouteParams } from "../../threadRoutes";
+ import {
+   memo,
+   useEffect,
+@@ -55,6 +57,7 @@ import { GuestShareIndicator } from "./GuestShareControls";
+ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+ 
+ interface ChatHeaderProps {
++  filLie?: { readonly id: ThreadId; readonly title: string } | undefined;
+   activeThreadEnvironmentId: EnvironmentId;
+   activeThreadId: ThreadId;
+   activeThreadTitle: string;
+@@ -87,6 +90,7 @@ function resolveRenameCommit(input: {
+ }
+ 
+ export const ChatHeader = memo(function ChatHeader({
++  filLie,
+   activeThreadEnvironmentId,
+   activeThreadId,
+   activeThreadTitle,
+@@ -321,6 +325,7 @@ export const ChatHeader = memo(function ChatHeader({
+   return (
+     <div
+       ref={breadcrumbContainerRef}
++      data-talos-entete=""
+       className={cn(
+         "flex min-w-0 flex-1 items-center gap-2 sm:gap-3",
+         rightPanelOpen ? "pr-10" : "pr-24",
+@@ -486,6 +491,26 @@ export const ChatHeader = memo(function ChatHeader({
+           ) : null}
+         </WorkspaceBreadcrumbItem>
+       </WorkspaceBreadcrumb>
++      {filLie && (
++        <Link
++          to="/$environmentId/$threadId"
++          params={buildThreadRouteParams(scopeThreadRef(activeThreadEnvironmentId, filLie.id))}
++          data-talos="onglet"
++        >
++          <MessagesSquareIcon size={15} aria-hidden />
++          <span className="truncate">{filLie.title}</span>
++        </Link>
++      )}
++      {onNewThreadInProject && (
++        <button
++          type="button"
++          data-talos="plus"
++          onClick={onNewThreadInProject}
++          aria-label={gt`New thread`}
++        >
++          <PlusIcon size={16} aria-hidden />
++        </button>
++      )}
+       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
+     </div>
+   );
+diff --git a/apps/web/src/components/chat/DraftHeroHeadline.tsx b/apps/web/src/components/chat/DraftHeroHeadline.tsx
+index 2e9d2f6a..77e637df 100644
+--- a/apps/web/src/components/chat/DraftHeroHeadline.tsx
++++ b/apps/web/src/components/chat/DraftHeroHeadline.tsx
+@@ -8,8 +8,8 @@ import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+ import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+ import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
+ import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+-import { T, useGT, Var } from "gt-react";
+-import { FolderPlusIcon, ListTreeIcon } from "lucide-react";
++import { T, useGT } from "gt-react";
++import { ChevronDownIcon, FolderPlusIcon, ListTreeIcon } from "lucide-react";
+ import { useAtomValue } from "@effect/atom-react";
+ import { useRef, useState } from "react";
+ 
+@@ -248,27 +248,13 @@ export function DraftHeroHeadline({
+   }
+ 
+   return (
+-    <div className="mx-auto flex w-full max-w-5xl flex-col items-center">
+-      {hasResolvedProject && !isScratchDraft ? (
+-        <DraftHeroProjectHeading projectName={resolvedProjectTitle ?? gt`Choose a project`}>
+-          {projectSelector}
+-        </DraftHeroProjectHeading>
+-      ) : (
+-        <h1 className="w-full text-center font-normal text-2xl text-foreground tracking-tight sm:text-3xl">
+-          {isScratchDraft ? (
+-            <T>What should we work on?</T>
+-          ) : canChooseProject ? (
+-            <T>
+-              <Var>{projectSelector}</Var> to start
+-            </T>
+-          ) : (
+-            <T>Add a project to start</T>
+-          )}
+-        </h1>
+-      )}
+-      {scratchWorkspaceRoot === null ? null : (
++    <div data-talos="accueil" className="mx-auto flex w-full max-w-5xl flex-col items-center">
++      <DraftHeroProjectHeading isScratchDraft={isScratchDraft}>
++        {projectSelector}
++      </DraftHeroProjectHeading>
++      {scratchWorkspaceRoot === null || isScratchDraft ? null : (
+         <p className="mt-2 flex h-6 w-full items-center justify-center text-sm">
+-          {isScratchDraft ? projectSelector : orStartWithoutProject}
++          {orStartWithoutProject}
+         </p>
+       )}
+       {groupName === null || !sendsToGroup ? null : (
+@@ -309,6 +295,7 @@ function DraftHeroProjectPicker({
+   readonly onOpenAddProject: () => void;
+ }) {
+   const gt = useGT();
++  const groupeActif = pickableGroups.find((group) => group.projectKey === activeProjectKey);
+   const triggerLabel = isScratchDraft
+     ? gt`No project`
+     : (resolvedProjectTitle ?? gt`Choose a project`);
+@@ -431,7 +418,16 @@ function DraftHeroProjectPicker({
+             />
+           }
+         >
++          {groupeActif && !isScratchDraft && (
++            <ProjectFavicon
++              project={groupeActif}
++              fallbackProjects={groupIconFallbacks(groupeActif.memberProjects, groupeActif)}
++              className="size-4 shrink-0"
++              defer
++            />
++          )}
+           <DraftProjectName value={triggerLabel} singleLine />
++          <ChevronDownIcon aria-hidden className="size-4 shrink-0" />
+         </TooltipTrigger>
+         {resolvedProjectTitle && !isScratchDraft ? (
+           <TooltipPopup side="top" dir={textDirection(resolvedProjectTitle)}>
+diff --git a/apps/web/src/components/chat/DraftHeroProjectHeading.tsx b/apps/web/src/components/chat/DraftHeroProjectHeading.tsx
+index 4b71e41c..591dce14 100644
+--- a/apps/web/src/components/chat/DraftHeroProjectHeading.tsx
++++ b/apps/web/src/components/chat/DraftHeroProjectHeading.tsx
+@@ -1,76 +1,21 @@
+-import { useGT } from "gt-react";
+-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+-
+-import { observeResize } from "~/lib/observeResize";
+-
+-const PROJECT_SLOT = "\uE000";
++import { T } from "gt-react";
++import type { ReactNode } from "react";
++import { SignatureTalos } from "../../talos/SignatureTalos";
+ 
+ export function DraftHeroProjectHeading({
+   children,
+-  projectName,
++  isScratchDraft,
+ }: {
+   children: ReactNode;
+-  projectName: string;
++  isScratchDraft: boolean;
+ }) {
+-  const gt = useGT();
+-  // One sentence for translators; the layout places the project picker at the placeholder.
+-  // The flex gap stands in for the space before it; the suffix keeps its own leading space.
+-  const [before = "", after = ""] = gt`What should we build in ${{ project: PROJECT_SLOT }}?`.split(
+-    PROJECT_SLOT,
+-  );
+-  const buildIn = before.trim();
+-  const buildInSuffix = after.trimEnd();
+-  const containerRef = useRef<HTMLDivElement>(null);
+-  const inlineRef = useRef<HTMLSpanElement>(null);
+-  const [fitsInline, setFitsInline] = useState(false);
+-
+-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the heading against its container via ResizeObserver to choose inline or stacked layout
+-  useLayoutEffect(() => {
+-    const container = containerRef.current;
+-    const inline = inlineRef.current;
+-    if (!container || !inline) return;
+-
+-    // Measure the full inline heading independently of its current layout, so
+-    // moving the name below it cannot make the fit check oscillate.
+-    const update = () =>
+-      setFitsInline(
+-        inline.getBoundingClientRect().width <= container.getBoundingClientRect().width,
+-      );
+-    update();
+-    return observeResize([container, inline], update);
+-  }, []);
+-
+   return (
+-    <div ref={containerRef} className="group/draft-hero relative w-full" data-inline={fitsInline}>
+-      <span
+-        aria-hidden="true"
+-        className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden"
+-      >
+-        <span
+-          ref={inlineRef}
+-          className="flex w-max items-baseline gap-2 whitespace-nowrap font-normal text-3xl tracking-tight"
+-        >
+-          <span>{buildIn}</span>
+-          <span>
+-            <span className="font-medium">{projectName}</span>
+-            {buildInSuffix}
+-          </span>
+-        </span>
+-      </span>
+-      <h1 className="flex w-full flex-col items-center justify-center gap-2 text-center font-normal text-2xl text-foreground tracking-tight sm:text-3xl lg:group-data-[inline=true]/draft-hero:flex-row">
+-        <span className="max-w-full lg:group-data-[inline=true]/draft-hero:shrink-0 [@media(max-height:28rem)]:sr-only">
+-          <span className="lg:group-data-[inline=true]/draft-hero:hidden">
+-            {gt`What should we build?`}
+-          </span>
+-          <span className="hidden lg:group-data-[inline=true]/draft-hero:inline">{buildIn}</span>
+-        </span>
+-        <span className="flex min-w-0 max-w-full items-baseline justify-center text-base tracking-normal lg:group-data-[inline=true]/draft-hero:text-3xl lg:group-data-[inline=true]/draft-hero:tracking-tight">
+-          <span className="min-w-0">{children}</span>
+-          <span className="hidden shrink-0 whitespace-pre lg:group-data-[inline=true]/draft-hero:inline [@media(max-height:28rem)]:hidden!">
+-            {buildInSuffix}
+-          </span>
+-        </span>
++    <>
++      <SignatureTalos accueil />
++      <h1 className="text-center text-base font-normal tracking-tight">
++        {isScratchDraft ? <T>What should we work on?</T> : <T>What are we working on?</T>}
+       </h1>
+-    </div>
++      <div data-talos="projet">{children}</div>
++    </>
+   );
+ }
+diff --git a/apps/web/src/components/chat/ThreadDetailsBlocks.tsx b/apps/web/src/components/chat/ThreadDetailsBlocks.tsx
+index 9eadd046..21200ff1 100644
+--- a/apps/web/src/components/chat/ThreadDetailsBlocks.tsx
++++ b/apps/web/src/components/chat/ThreadDetailsBlocks.tsx
+@@ -42,6 +42,7 @@ function sameIdsAsBefore(ids: string[]) {
+ 
+ /** Renders the card's blocks in the saved order; each one drags by the grip in its left gutter. */
+ export function ThreadDetailsBlocks(props: {
++  readonly showHeadings: boolean;
+   readonly order: ReadonlyArray<ThreadDetailsBlockId>;
+   readonly blocks: Readonly<Record<ThreadDetailsBlockId, ReactNode>>;
+ }) {
+@@ -183,7 +184,7 @@ export function ThreadDetailsBlocks(props: {
+                   <ThreadDetailsSection
+                     headingId={`thread-details-${run[0]!.id}-group-heading`}
+                     title={groupTitles[group]}
+-                    showHeading={false}
++                    showHeading={props.showHeadings}
+                     separated={false}
+                   >
+                     <div className="flex flex-col">{rows}</div>
+diff --git a/apps/web/src/components/chat/ThreadDetailsPanel.browser.test.tsx b/apps/web/src/components/chat/ThreadDetailsPanel.browser.test.tsx
+index c390f00c..11b873c8 100644
+--- a/apps/web/src/components/chat/ThreadDetailsPanel.browser.test.tsx
++++ b/apps/web/src/components/chat/ThreadDetailsPanel.browser.test.tsx
+@@ -13,7 +13,7 @@ import * as Schema from "effect/Schema";
+ import * as AsyncResult from "effect/reactivity/AsyncResult";
+ import * as Atom from "effect/reactivity/Atom";
+ import { expect, it, vi } from "vite-plus/test";
+-import { page } from "vite-plus/test/browser";
++import { page, userEvent } from "vite-plus/test/browser";
+ 
+ const decodeIssueLink = Schema.decodeUnknownSync(ThreadIssueLink);
+ const SCRATCH_ROOT = "/home/user/.t3/scratch";
+@@ -462,6 +462,21 @@ it("updates the draft base branch instead of checking out a previous worktree wh
+   });
+ });
+ 
++it("ouvre le même menu depuis Contexte et le clic droit du panneau", async () => {
++  using fixture = setup({ workspaceRoot: "/work/repo", folder: "/work/repo" });
++  await using screen = await render(<Panel fixture={fixture} onMachines />, { locale: "fr" });
++  const titre = screen.getByRole("heading", { name: "Contexte", exact: true });
++  const bouton = screen.getByRole("button", { name: "Choisir ce qui s’affiche" });
++  const option = page.getByRole("menuitemcheckbox", { name: "Environnement", exact: true });
++  await expect.element(titre).toBeVisible();
++  await bouton.click();
++  await expect.element(option).toBeVisible();
++  await userEvent.keyboard("{Escape}");
++  await expect.element(bouton).toHaveFocus();
++  await titre.click({ button: "right" });
++  await expect.element(option).toBeVisible();
++});
++
+ it("names the Changes row's line counts in words for screen readers", async () => {
+   using fixture = setup({
+     workspaceRoot: "/work/repo",
+diff --git a/apps/web/src/components/chat/ThreadDetailsPanel.tsx b/apps/web/src/components/chat/ThreadDetailsPanel.tsx
+index 9905562a..34c7b619 100644
+--- a/apps/web/src/components/chat/ThreadDetailsPanel.tsx
++++ b/apps/web/src/components/chat/ThreadDetailsPanel.tsx
+@@ -12,7 +12,7 @@ import { type EnvMode, type EnvironmentOption } from "../BranchToolbar.logic";
+ import { BranchToolbar } from "../BranchToolbar";
+ import GitActionsControl from "../GitActionsControl";
+ import ProjectScriptsControl, { type ProjectScriptActionResult } from "../ProjectScriptsControl";
+-import { T } from "gt-react";
++import { msg, T, useMessages } from "gt-react";
+ import { useState, type ComponentProps, type ReactNode } from "react";
+ import { ThreadDetailsCard } from "./ThreadDetailsCard";
+ import { OpenInPicker } from "./OpenInPicker";
+@@ -46,14 +46,9 @@ import { useEnvironmentQuery } from "../../state/query";
+ import { ThreadDetailsThreadIssueRows } from "./ThreadDetailsIssueRows";
+ import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
+ import { shortcutLabelForCommand } from "../../keybindings";
+-import { cn } from "../../lib/utils";
+-import { SlidersHorizontalIcon } from "lucide-react";
++import { LayersIcon, SlidersHorizontalIcon } from "lucide-react";
+ import { ThreadDetailsControl } from "./ThreadDetailsControl";
+-import {
+-  THREAD_DETAILS_PANEL_ICON_CLASS,
+-  THREAD_DETAILS_PANEL_LABEL_CLASS,
+-} from "./threadDetailsPanelStyles";
+-import { Menu, MenuPopup } from "../ui/menu";
++import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
+ 
+ interface ThreadDetailsPanelProps extends Pick<
+   ComponentProps<typeof ThreadDetailsCard>,
+@@ -110,9 +105,12 @@ const scratchWorkspaceRootAtomFamily = Atom.family((environmentId: EnvironmentId
+ );
+ 
+ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
++  const m = useMessages();
+   const visible = useClientSettings(resolveThreadDetailsVisibility);
+   const order = useClientSettings(resolveThreadDetailsOrder);
+-  const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
++  const [menuPosition, setMenuPosition] = useState<"bouton" | { x: number; y: number } | null>(
++    null,
++  );
+   const t3File = useT3ProjectFileState(
+     props.environmentId,
+     props.activeProjectScripts && visible.scripts ? props.gitCwd : null,
+@@ -359,51 +357,40 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
+           ) : null,
+         };
+         return (
+-          <>
+-            <div className="group/details-items">
+-              <ThreadDetailsBlocks order={order} blocks={blocks} />
+-
+-              {/* Shown only when no section above has content, so an emptied card can be refilled.
+-                  `:not(:empty)` instead of `>*` makes WebKit restyle the page for each added icon. */}
+-              <div className="p-2 group-has-[[data-thread-details-block]>*]/details-items:hidden">
+-                <ThreadDetailsControl
+-                  size="xs"
+-                  variant="ghost"
+-                  part="row"
+-                  panel
+-                  onClick={(event) => {
+-                    const rect = event.currentTarget.getBoundingClientRect();
+-                    setMenuPosition({ x: rect.left, y: rect.bottom });
+-                  }}
+-                >
+-                  <SlidersHorizontalIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
+-                  <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
+-                    <T>Choose what to show</T>
+-                  </span>
+-                </ThreadDetailsControl>
+-              </div>
+-            </div>
+-
++          <div className="group/details-items">
+             <Menu
+               open={menuPosition !== null}
+-              onOpenChange={(open) => !open && setMenuPosition(null)}
++              onOpenChange={(open) => setMenuPosition(open ? "bouton" : null)}
+             >
++              <div data-talos="entete-contexte">
++                <h2 className="hidden group-has-[[data-thread-details-block]>*]/details-items:flex">
++                  <LayersIcon size={16} aria-hidden />
++                  {m(msg("Context"))}
++                </h2>
++                <MenuTrigger render={<ThreadDetailsControl part="icon" />}>
++                  <SlidersHorizontalIcon className="size-4" aria-hidden />
++                  <span className="group-has-[[data-thread-details-block]>*]/details-items:sr-only">
++                    <T>Choose what to show</T>
++                  </span>
++                </MenuTrigger>
++              </div>
+               <MenuPopup
+                 anchor={
+-                  menuPosition
++                  menuPosition && menuPosition !== "bouton"
+                     ? {
+                         getBoundingClientRect: () =>
+                           new DOMRect(menuPosition.x, menuPosition.y, 0, 0),
+                       }
+                     : undefined
+                 }
+-                align="start"
++                align={menuPosition === "bouton" ? "end" : "start"}
+                 side="bottom"
+               >
+                 <ThreadDetailsItemsMenuItems />
+               </MenuPopup>
+             </Menu>
+-          </>
++            <ThreadDetailsBlocks order={order} blocks={blocks} showHeadings={density === "full"} />
++          </div>
+         );
+       }}
+     </ThreadDetailsCard>
+diff --git a/apps/web/src/components/sidebar/SidebarChrome.tsx b/apps/web/src/components/sidebar/SidebarChrome.tsx
+index 8999090d..641be911 100644
+--- a/apps/web/src/components/sidebar/SidebarChrome.tsx
++++ b/apps/web/src/components/sidebar/SidebarChrome.tsx
+@@ -24,8 +24,15 @@ import { hasMcpFailuresAtom } from "../../state/presentation";
+ import { primaryServerKeybindingsAtom } from "../../state/server";
+ import { useWrappedUnopened } from "../../state/wrappedNotice";
+ import { cn } from "../../lib/utils";
+-import { useIssuesSupported, usePullRequestsSupported } from "../../state/environments";
+-import { T3Wordmark } from "../T3Wordmark";
++import {
++  useIssuesSupported,
++  usePullRequestsSupported,
++  useEnvironmentConnected,
++  useEnvironmentLabel,
++} from "../../state/environments";
++import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
++import { useIsClientHostEnvironment } from "../../state/clientHostEnvironment";
++import { SignatureTalos } from "../../talos/SignatureTalos";
+ import {
+   resolveEnvironmentIdentificationPillLabel,
+   resolveSidebarStageBackdropVariant,
+@@ -128,7 +135,7 @@ export function SidebarBrandWidthProbe({
+       ref={observeWidth}
+     >
+       <div className="ml-[var(--workspace-titlebar-content-left)] flex gap-1">
+-        <SidebarBrandMark onBackdrop={false} />
++        <SignatureTalos />
+         {isElectron ? <div className="w-[calc(2*var(--workspace-titlebar-control-size))]" /> : null}
+       </div>
+     </div>
+@@ -184,7 +191,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
+   const router = useRouter();
+   return (
+     <Link
+-      aria-label={gt`T3 Code home`}
++      aria-label={gt`Talos home`}
+       className={cn(
+         "relative z-10 ml-[var(--workspace-titlebar-content-left)] hidden h-7 w-fit min-w-0 shrink-0 items-center overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2 focus-visible:ring-inset md:flex",
+         onBackdrop ? "text-white" : "text-foreground",
+@@ -197,28 +204,11 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
+       }}
+       to="/"
+     >
+-      <SidebarBrandMark onBackdrop={onBackdrop} />
++      <SignatureTalos />
+     </Link>
+   );
+ }
+ 
+-function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
+-  return (
+-    <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
+-      <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
+-      <span
+-        className={cn(
+-          "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
+-          onBackdrop ? "text-white/70" : "text-muted-foreground",
+-        )}
+-      >
+-        {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
+-        {"Code"}
+-      </span>
+-    </span>
+-  );
+-}
+-
+ function SidebarUtilityItem({
+   icon,
+   label,
+@@ -370,11 +360,28 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+ 
+ export const SidebarChromeFooter = memo(function SidebarChromeFooter({
+   isElectron,
++  environnement = null,
+ }: {
+   isElectron: boolean;
++  environnement?: EnvironmentId | null;
+ }) {
++  const gt = useGT();
++  const nom = useEnvironmentLabel(environnement);
++  const connecte = useEnvironmentConnected(environnement);
++  const local = useIsClientHostEnvironment(environnement);
+   return (
+     <SidebarFooter className="@container">
++      {nom && (
++        <div data-talos="machine">
++          <span aria-hidden>{nom.slice(0, 1).toUpperCase()}</span>
++          <div className="min-w-0">
++            <div className="truncate">{nom}</div>
++            <div data-connecte={connecte}>
++              {connecte ? (local ? gt`Local` : gt`Remote`) : gt`Offline`}
++            </div>
++          </div>
++        </div>
++      )}
+       {/* Half the footer's gap: the icon buttons below already have space above their icons. */}
+       <div className="-mb-1 flex flex-col gap-2 empty:hidden">
+         <SidebarProviderUpdatePill />
+diff --git a/apps/web/src/components/sidebar/SidebarThreadHeader.tsx b/apps/web/src/components/sidebar/SidebarThreadHeader.tsx
+index 71e24284..1518f1ad 100644
+--- a/apps/web/src/components/sidebar/SidebarThreadHeader.tsx
++++ b/apps/web/src/components/sidebar/SidebarThreadHeader.tsx
+@@ -63,7 +63,11 @@ export function SidebarThreadHeader({
+     : gt`New thread`;
+ 
+   return (
+-    <div className="isolate flex items-center gap-1">
++    <div
++      data-talos="commandes"
++      className="isolate flex items-center gap-1"
++      data-recherche={isSearching}
++    >
+       <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-medium text-sidebar-muted-foreground hover:bg-sidebar-row-hover hover:text-sidebar-foreground focus-within:bg-sidebar-row-hover focus-within:text-sidebar-foreground focus-within:ring-1 focus-within:ring-inset focus-within:ring-ring/70">
+         <SearchIcon className="size-4 shrink-0 text-(--sidebar-icon-color)" />
+         <SidebarSearchInput
+@@ -92,30 +96,30 @@ export function SidebarThreadHeader({
+           </Button>
+         ) : null}
+       </div>
+-      <div className="flex shrink-0 items-center">
+-        {hasProjects ? projectScope : null}
+-        <SidebarHeaderIconButton
+-          label={gt`New thread`}
+-          tooltip={
+-            showNewThreadInProjectHint ? (
+-              <span className="flex flex-col gap-0.5">
+-                <span>{newThreadLabel}</span>
+-                <span className="text-muted-foreground">
+-                  {newThreadInProjectShortcutLabel
+-                    ? gt`New thread in current project: Shift+click (${{ shortcut: newThreadInProjectShortcutLabel }})`
+-                    : gt`New thread in current project: Shift+click`}
+-                </span>
++      {hasProjects ? projectScope : null}
++      <SidebarHeaderIconButton
++        data-talos="nouveau"
++        label={gt`New thread`}
++        tooltip={
++          showNewThreadInProjectHint ? (
++            <span className="flex flex-col gap-0.5">
++              <span>{newThreadLabel}</span>
++              <span className="text-muted-foreground">
++                {newThreadInProjectShortcutLabel
++                  ? gt`New thread in current project: Shift+click (${{ shortcut: newThreadInProjectShortcutLabel }})`
++                  : gt`New thread in current project: Shift+click`}
+               </span>
+-            ) : (
+-              newThreadLabel
+-            )
+-          }
+-          disabled={newThreadDisabled}
+-          onClick={onNewThread}
+-        >
+-          <SquarePenIcon />
+-        </SidebarHeaderIconButton>
+-      </div>
++            </span>
++          ) : (
++            newThreadLabel
++          )
++        }
++        disabled={newThreadDisabled}
++        onClick={onNewThread}
++      >
++        <SquarePenIcon />
++        <span>{gt`New thread`}</span>
++      </SidebarHeaderIconButton>
+     </div>
+   );
+ }
+diff --git a/apps/web/src/components/sidebar/SidebarThreadRow.tsx b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
+index c0100eff..6e444a0f 100644
+--- a/apps/web/src/components/sidebar/SidebarThreadRow.tsx
++++ b/apps/web/src/components/sidebar/SidebarThreadRow.tsx
+@@ -876,6 +876,7 @@ export function ThreadTopStatusLabel(props: {
+ }
+ 
+ type SidebarThreadRowProps = {
++  questionTalos?: boolean;
+   thread: SidebarThreadSummary;
+   // "folder" is a one-line row inside a boring sidebar project folder;
+   // "folder-multiline" adds the card's top and bottom line items under it.
+@@ -1121,15 +1122,19 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+     ? resolveThreadCurrentPullRequestLink(thread.pullRequests)
+     : null;
+ 
+-  const { isUnread, status, isWoke, topStatus } = resolveSidebarThreadStatus(
+-    thread,
+-    lastVisitedAt,
+-    props.wokeAt,
+-    gt,
+-  );
++  const {
++    isUnread,
++    status,
++    isWoke,
++    topStatus: statutNatif,
++  } = resolveSidebarThreadStatus(thread, lastVisitedAt, props.wokeAt, gt);
++  const topStatus =
++    props.questionTalos && status === "ready"
++      ? { label: gt`Your turn`, icon: "input" as const, className: "text-primary" }
++      : statutNatif;
+   const shouldRecede = shouldRecedeThreadListRow({
+     status,
+-    isUnread,
++    isUnread: isUnread || props.questionTalos === true,
+     isWoke,
+     isActive: props.isActive,
+     isSelected,
+@@ -2057,7 +2062,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+                       <AlarmClockIcon aria-hidden className="size-3" />
+                       <SnoozeWakeLabel snoozedUntil={props.snoozedUntil} />
+                     </span>
+-                  ) : (inFolder || isWokeStatus) && topStatus ? (
++                  ) : (inFolder || isWokeStatus || variant === "slim") && topStatus ? (
+                     // Folder rows have no status line, so the status takes the time slot.
+                     // Outline rows keep the room for the title and show the icon alone.
+                     <span
+@@ -2067,7 +2072,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
+                       )}
+                     >
+                       <TopStatusIcon icon={topStatus.icon} />
+-                      {outline ? null : topStatus.label}
++                      {outline ? null : <span className="sr-only">{topStatus.label}</span>}
+                     </span>
+                   ) : outline ? null : (
+                     <span className="text-xs">
+diff --git a/apps/web/src/components/ui/standalone-page.tsx b/apps/web/src/components/ui/standalone-page.tsx
+index 987c4c09..cd82cf8a 100644
+--- a/apps/web/src/components/ui/standalone-page.tsx
++++ b/apps/web/src/components/ui/standalone-page.tsx
+@@ -1,6 +1,6 @@
+ import type { ReactNode } from "react";
+ 
+-import { T3Wordmark } from "../T3Wordmark";
++import { SignatureTalos } from "../../talos/SignatureTalos";
+ 
+ export function StandalonePage({ children }: { readonly children: ReactNode }) {
+   return (
+@@ -23,11 +23,7 @@ export function StandalonePageHeader({
+   return (
+     <>
+       <div className="flex items-baseline justify-between gap-3 text-muted-foreground">
+-        <span className="flex items-baseline gap-1.5" role="img" aria-label="T3 Code">
+-          <T3Wordmark className="h-3 w-auto shrink-0 text-foreground" aria-hidden />
+-          {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
+-          <span className="text-lg font-medium tracking-tight">Code</span>
+-        </span>
++        <SignatureTalos />
+         {context ? <span className="text-sm">{context}</span> : null}
+       </div>
+       <h1 className="mt-6 text-xl leading-tight font-semibold">{title}</h1>
+diff --git a/apps/web/src/components/wrapped/scene.ts b/apps/web/src/components/wrapped/scene.ts
+index 1316adb0..90cec9a7 100644
+--- a/apps/web/src/components/wrapped/scene.ts
++++ b/apps/web/src/components/wrapped/scene.ts
+@@ -14,12 +14,11 @@ export interface Mark {
+   }>;
+ }
+ 
+-/* The T sits on y=93 and is 56 tall; the 3 overshoots that box slightly, as a round glyph should. */
+ export const T3_MARK: Mark = {
+-  x: 15.5309,
+-  y: 37,
+-  w: 94.3941,
+-  h: 56,
++  x: 0,
++  y: 0,
++  w: 32,
++  h: 32,
+   paths: [{ d: T3_WORDMARK_PATH }],
+ };
+ 
+diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
+index 7ad901c9..9f8edb54 100644
+--- a/apps/web/src/i18n/translations/de.json
++++ b/apps/web/src/i18n/translations/de.json
+@@ -3869,6 +3869,8 @@
+   "08ff4b5e32bc46b8": "Keine passenden Projekte.",
+   "6392f9e0f61ae70c": "Noch keine Projekte",
+   "19df05d390e2c3ae": "Alle Projekte anzeigen",
++  "eabe513e5f991ea7": "Keine Antworten zu lesen",
++  "4f63b4353aab2c8a": "Keine offenen Anfragen",
+   "2c9a9539e606d4fd": "Keine Threads in den ausgewählten Umgebungen",
+   "84fa7d3765db7e84": "Noch keine Threads",
+   "5a1318ba39deca58": [{ "i": 1, "v": "v" }, " ist auf", " ", { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }, " nicht installiert, daher verwenden Anfragen hier dein eigenes GitHub-Login und dessen niedrigeres Rate-Limit."],
+@@ -4433,6 +4435,10 @@
+   "516ba3b741c07f77": "Ungültige Eingabe zum Starten des Terminals",
+   "49413c094f376c9d": "Diese Umgebung konnte keine Nutzung melden.",
+   "78a3c5c5e2ef4710": "Diese Verbindung kann keine Threads oder Projekte ändern.",
++  "0248aafb0b288517": "Unterhaltungsansicht",
++  "585819e58407f97f": "Du bist dran",
++  "f8666e8d0ae79995": "Zu lesen",
++  "0828e16ed5e29dc6": "Untergeordnete Threads ein- oder ausblenden",
+   "6299380f954608f7": "Diese Umgebung ist nicht erreichbar. Versuche es erneut.",
+   "697606d455431465": "Dieser Anmeldelink ist unvollständig",
+   "f3232d0fa98c4014": "Schließe diese Seite und starte die Anmeldung erneut über deinen Agenten.",
+@@ -4806,10 +4812,7 @@
+   "4c363d865e9f082e": "Projekt wählen",
+   "348af08b0abfeedd": "Projekt hinzufügen",
+   "1bbfd30a652f7e0f": "oder ohne Projekt starten",
+-  "f003a9f95602d5f5": [{ "i": 1, "v": "v" }, " zum Starten"],
+-  "99c183d2407cd36d": "Füge ein Projekt hinzu, um zu starten",
+-  "90f531e74be9f1ea": ["Was sollen wir in ", ["project"], " bauen?"],
+-  "e89f7d6b263386e0": "Was sollen wir bauen?",
++  "ff7034f2ac0398ef": "Woran arbeiten wir?",
+   "2c283e575bd29741": "Medien",
+   "b03fcaabf3fbb5a4": "Screenshot anzeigen",
+   "f25f86888fdd2484": "Barrierefreiheits-JSON anzeigen",
+@@ -12082,8 +12085,10 @@
+   "5d79960ab601b701": "Tastenkürzel wählen",
+   "2fbd421139ce3c29": "Zurück",
+   "c4828c33d09ed09c": "Vorwärts",
+-  "18600b36873c0a35": "T3-Code-Startseite",
++  "12e347d37d0c47de": "Talos-Startseite",
+   "5afc832c2b411877": "Wrapped 2026",
++  "9d05421baf6e6d4b": "Lokal",
++  "1aca617d7bf65114": "Remote",
+   "aba2fe3ecdb4e1ed": [["count", "plural", { "one": [["count"], " Anhang"], "other": [["count"], " Anhänge"] }]],
+   "edb38fdc9f7c97fa": "Nicht gesendeter Entwurf",
+   "90a349d827d1dcf5": "Entwurf verwerfen",
+diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
+index d25251dd..c21a8b62 100644
+--- a/apps/web/src/i18n/translations/en.json
++++ b/apps/web/src/i18n/translations/en.json
+@@ -3219,6 +3219,8 @@
+   "08ff4b5e32bc46b8": "No matching projects.",
+   "6392f9e0f61ae70c": "No projects yet",
+   "19df05d390e2c3ae": "Show all projects",
++  "eabe513e5f991ea7": "Nothing to review",
++  "4f63b4353aab2c8a": "No pending requests",
+   "2c9a9539e606d4fd": "No threads in the selected environments",
+   "84fa7d3765db7e84": "No threads yet",
+   "5a1318ba39deca58": [{ "i": 1, "v": "v" }, " isn't installed on", " ", { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }, ", so requests here use your own GitHub login and its lower rate limit."],
+@@ -3774,6 +3776,10 @@
+   "516ba3b741c07f77": "Invalid terminal launch input",
+   "49413c094f376c9d": "This environment could not report usage.",
+   "78a3c5c5e2ef4710": "This connection cannot change threads or projects.",
++  "0248aafb0b288517": "Conversation view",
++  "585819e58407f97f": "Your turn",
++  "f8666e8d0ae79995": "To review",
++  "0828e16ed5e29dc6": "Show or hide child threads",
+   "6299380f954608f7": "Could not reach this environment. Try again.",
+   "697606d455431465": "This sign-in link is incomplete",
+   "f3232d0fa98c4014": "Close this page and start the sign-in again from your agent.",
+@@ -4142,10 +4148,7 @@
+   "4c363d865e9f082e": "Choose a project",
+   "348af08b0abfeedd": "Add a project",
+   "1bbfd30a652f7e0f": "or start without a project",
+-  "f003a9f95602d5f5": [{ "i": 1, "v": "v" }, " to start"],
+-  "99c183d2407cd36d": "Add a project to start",
+-  "90f531e74be9f1ea": ["What should we build in ", ["project"], "?"],
+-  "e89f7d6b263386e0": "What should we build?",
++  "ff7034f2ac0398ef": "What are we working on?",
+   "2c283e575bd29741": "Media",
+   "b03fcaabf3fbb5a4": "Show screenshot",
+   "f25f86888fdd2484": "Show accessibility JSON",
+@@ -11298,8 +11301,10 @@
+   "5d79960ab601b701": "Choose shortcut",
+   "2fbd421139ce3c29": "Go back",
+   "c4828c33d09ed09c": "Go forward",
+-  "18600b36873c0a35": "T3 Code home",
++  "12e347d37d0c47de": "Talos home",
+   "5afc832c2b411877": "Wrapped 2026",
++  "9d05421baf6e6d4b": "Local",
++  "1aca617d7bf65114": "Remote",
+   "aba2fe3ecdb4e1ed": [["count", "plural", { "one": [["count"], " attachment"], "other": [["count"], " attachments"] }]],
+   "edb38fdc9f7c97fa": "Unsent draft",
+   "90a349d827d1dcf5": "Discard draft",
+diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
+index 7ba40884..ac980a81 100644
+--- a/apps/web/src/i18n/translations/es.json
++++ b/apps/web/src/i18n/translations/es.json
+@@ -3701,6 +3701,8 @@
+   "08ff4b5e32bc46b8": "No hay proyectos que coincidan.",
+   "6392f9e0f61ae70c": "Aún no hay proyectos",
+   "19df05d390e2c3ae": "Mostrar todos los proyectos",
++  "eabe513e5f991ea7": "No hay respuestas por leer",
++  "4f63b4353aab2c8a": "No hay solicitudes pendientes",
+   "2c9a9539e606d4fd": "No hay hilos en los entornos seleccionados",
+   "84fa7d3765db7e84": "Aún no hay hilos",
+   "5a1318ba39deca58": [{ "i": 1, "v": "v" }, " no está instalado en", " ", { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }, ", así que las solicitudes de aquí usan tu propio inicio de sesión de GitHub y su límite de frecuencia más bajo."],
+@@ -4268,6 +4270,10 @@
+   "516ba3b741c07f77": "Datos de inicio de terminal no válidos",
+   "49413c094f376c9d": "Este entorno no pudo informar del uso.",
+   "78a3c5c5e2ef4710": "Esta conexión no puede cambiar hilos ni proyectos.",
++  "0248aafb0b288517": "Vista de conversaciones",
++  "585819e58407f97f": "Tu turno",
++  "f8666e8d0ae79995": "Por leer",
++  "0828e16ed5e29dc6": "Mostrar u ocultar los subhilos",
+   "6299380f954608f7": "No se pudo acceder a este entorno. Vuelve a intentarlo.",
+   "697606d455431465": "Este enlace de inicio de sesión está incompleto",
+   "f3232d0fa98c4014": "Cierra esta página y vuelve a iniciar sesión desde tu agente.",
+@@ -4636,10 +4642,7 @@
+   "4c363d865e9f082e": "Elige un proyecto",
+   "348af08b0abfeedd": "Añade un proyecto",
+   "1bbfd30a652f7e0f": "o empieza sin proyecto",
+-  "f003a9f95602d5f5": [{ "i": 1, "v": "v" }, " para empezar"],
+-  "99c183d2407cd36d": "Añade un proyecto para empezar",
+-  "90f531e74be9f1ea": ["¿Qué construimos en ", ["project"], "?"],
+-  "e89f7d6b263386e0": "¿Qué construimos?",
++  "ff7034f2ac0398ef": "¿En qué trabajamos?",
+   "2c283e575bd29741": "Multimedia",
+   "b03fcaabf3fbb5a4": "Mostrar captura de pantalla",
+   "f25f86888fdd2484": "Mostrar JSON de accesibilidad",
+@@ -11828,8 +11831,10 @@
+   "5d79960ab601b701": "Elegir atajo",
+   "2fbd421139ce3c29": "Atrás",
+   "c4828c33d09ed09c": "Adelante",
+-  "18600b36873c0a35": "Inicio de T3 Code",
++  "12e347d37d0c47de": "Inicio de Talos",
+   "5afc832c2b411877": "Wrapped 2026",
++  "9d05421baf6e6d4b": "Local",
++  "1aca617d7bf65114": "Remoto",
+   "aba2fe3ecdb4e1ed": [["count", "plural", { "one": [["count"], " adjunto"], "other": [["count"], " adjuntos"] }]],
+   "edb38fdc9f7c97fa": "Borrador sin enviar",
+   "90a349d827d1dcf5": "Descartar borrador",
+diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
+index 5f2136e8..cee79ccd 100644
+--- a/apps/web/src/i18n/translations/fr.json
++++ b/apps/web/src/i18n/translations/fr.json
+@@ -2914,7 +2914,7 @@
+   "c9b52596d9e065c0": "Ignorer",
+   "3156e97be5954f86": "Worktree actuel",
+   "cd3933c4d1740135": "Worktree",
+-  "beb2286a4d9c291d": "Checkout local",
++  "beb2286a4d9c291d": "Copie locale",
+   "b1c1e5a7e24221a9": ["Worktree précédent (", ["branch"], ")"],
+   "f21a2cf51b1d4f5b": "Worktree précédent",
+   "08313078e159e90b": "Sélectionner une ref",
+@@ -3254,7 +3254,7 @@
+   "db284bdce8444503": "Réduire le diff",
+   "7dab178ea6843399": "Automatique",
+   "6e8e98131150825a": ["Commit ", ["sha"]],
+-  "dd2bf8db8f44ab76": "Locales",
++  "dd2bf8db8f44ab76": "locales",
+   "bdad1a43dd00bd8f": "Modifications",
+   "47e42af053fd291e": ["Tour ", ["count"]],
+   "08ee131f304c3cfa": "Commit",
+@@ -3583,7 +3583,7 @@
+   "f95dc5670367329e": "approbation requise",
+   "89d8a5ccb300286d": "réponse requise",
+   "d619870e078d6648": "en cours",
+-  "b89d7e6572690055": "Ouvrir une surface",
++  "b89d7e6572690055": "Ouvrir un outil",
+   "2793dc72905c1a3f": "Ouvrir le navigateur dans un profil",
+   "59e0c9a6a91c48b9": ["Fermer ", ["title"]],
+   "6e4a986b9b073dd8": ["Réactiver le son de ", ["title"]],
+@@ -3606,7 +3606,7 @@
+   "0a4d897ac2f3206b": "Faire défiler les onglets vers la gauche",
+   "325de97987514769": "Faire défiler les onglets vers la droite",
+   "a8efad3dd1cdad73": "Hôte de l’appareil",
+-  "f8eb9982a2ef2897": "Ouvrir une surface",
++  "f8eb9982a2ef2897": "Ouvrir un outil",
+   "15c3625e1fb38d6f": "Faire défiler les onglets vers la gauche",
+   "9d797b98df95cd23": "Faire défiler les onglets vers la droite",
+   "cf0a17d6b4b901cd": [["list", "select", { "other": "Vues de tickets enregistrées", "pullRequest": "Vues de pull requests enregistrées" }]],
+@@ -3727,6 +3727,8 @@
+   "08ff4b5e32bc46b8": "Aucun projet correspondant.",
+   "6392f9e0f61ae70c": "Pas encore de projet",
+   "19df05d390e2c3ae": "Afficher tous les projets",
++  "eabe513e5f991ea7": "Aucune réponse à relire",
++  "4f63b4353aab2c8a": "Aucune demande en attente",
+   "2c9a9539e606d4fd": "Aucun fil dans les environnements sélectionnés",
+   "84fa7d3765db7e84": "Aucun fil pour l’instant",
+   "5a1318ba39deca58": [{ "i": 1, "v": "v" }, " n’est pas installé sur", " ", { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }, ", les requêtes utilisent donc ici votre propre connexion GitHub et sa limite de débit plus basse."],
+@@ -4299,6 +4301,10 @@
+   "516ba3b741c07f77": "Paramètres de lancement du terminal non valides",
+   "49413c094f376c9d": "Cet environnement n’a pas pu signaler son utilisation.",
+   "78a3c5c5e2ef4710": "Cette connexion ne peut pas modifier les fils ni les projets.",
++  "0248aafb0b288517": "Vue des conversations",
++  "585819e58407f97f": "À toi",
++  "f8666e8d0ae79995": "À relire",
++  "0828e16ed5e29dc6": "Afficher ou masquer les sous-fils",
+   "6299380f954608f7": "Impossible de joindre cet environnement. Réessayez.",
+   "697606d455431465": "Ce lien de connexion est incomplet",
+   "f3232d0fa98c4014": "Fermez cette page et relancez la connexion depuis votre agent.",
+@@ -4667,10 +4673,7 @@
+   "4c363d865e9f082e": "Choisir un projet",
+   "348af08b0abfeedd": "Ajouter un projet",
+   "1bbfd30a652f7e0f": "ou commencer sans projet",
+-  "f003a9f95602d5f5": [{ "i": 1, "v": "v" }, " pour commencer"],
+-  "99c183d2407cd36d": "Ajoutez un projet pour commencer",
+-  "90f531e74be9f1ea": ["Que devons-nous construire dans ", ["project"], " ?"],
+-  "e89f7d6b263386e0": "Que construit-on ?",
++  "ff7034f2ac0398ef": "Sur quoi travaille-t-on ?",
+   "2c283e575bd29741": "Médias",
+   "b03fcaabf3fbb5a4": "Afficher la capture d’écran",
+   "f25f86888fdd2484": "Afficher le JSON d’accessibilité",
+@@ -5275,8 +5278,8 @@
+   "3e43ba38dc317506": ["Fusionner cette conversation dans ", ["parentTitle"]],
+   "74a75caba8d196d3": "Fusionner cette conversation dans sa source",
+   "70072b424c800470": ["Arrêter le sous-agent ", ["threadTitle"]],
+-  "010274c4de338057": ["Lignée · ", ["runningCount"], " en cours"],
+-  "205aebd39280171b": "Lignée",
++  "010274c4de338057": ["Fils liés · ", ["runningCount"], " en cours"],
++  "205aebd39280171b": "Fils liés",
+   "e9cc11706d0f04d4": "Plus d’actions sur le fil",
+   "e570baebc968676c": ["Discussions annexes · ", ["runningSideChats"], " en cours"],
+   "f3867dc4375508d8": "Discussions annexes",
+@@ -5644,14 +5647,14 @@
+   "782f53e41d8cb118": "Accès complet",
+   "6420d1b544e25bc0": "Autoriser les commandes et les modifications sans demander.",
+   "f3e628efe079a3fc": [["organization"], " limite les fils au mode ", ["mode"], "."],
+-  "d7cb45af5c78b157": "Checkout local ou worktree",
++  "d7cb45af5c78b157": "Copie locale ou worktree",
+   "4a5b2fa42b4f00e5": "Branche et pull request",
+   "aa3c0b142e86e0b7": "Modifications",
+   "89b47ad6c14843e3": "Serveurs",
+-  "bc3eb65b3b8e1dd9": "Lignée",
++  "bc3eb65b3b8e1dd9": "Fils liés",
+   "ae019410a77801db": "Tâches de l’agent",
+   "8adb8d5bf0dd8021": "Charge de la machine",
+-  "65ffeb57c792abf4": "Lignée et discussions annexes",
++  "65ffeb57c792abf4": "Fils liés et discussions annexes",
+   "be81ceabbb653b72": ["Modification de ", ["label"]],
+   "0f8f5455c3cd666f": ["Fichier créé · ", ["label"]],
+   "e33b2780c2056117": ["Fichier modifié · ", ["label"]],
+@@ -11891,8 +11894,10 @@
+   "5d79960ab601b701": "Choisir un raccourci",
+   "2fbd421139ce3c29": "Revenir en arrière",
+   "c4828c33d09ed09c": "Avancer",
+-  "18600b36873c0a35": "Accueil T3 Code",
++  "12e347d37d0c47de": "Accueil Talos",
+   "5afc832c2b411877": "Wrapped 2026",
++  "9d05421baf6e6d4b": "En local",
++  "1aca617d7bf65114": "Connexion distante",
+   "aba2fe3ecdb4e1ed": [["count", "plural", { "one": [["count"], " pièce jointe"], "other": [["count"], " pièces jointes"] }]],
+   "edb38fdc9f7c97fa": "Brouillon non envoyé",
+   "90a349d827d1dcf5": "Abandonner le brouillon",
+diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
+index 47ddfa97..26330ae9 100644
+--- a/apps/web/src/i18n/translations/ja.json
++++ b/apps/web/src/i18n/translations/ja.json
+@@ -3811,6 +3811,8 @@
+   "08ff4b5e32bc46b8": "一致するプロジェクトはありません。",
+   "6392f9e0f61ae70c": "プロジェクトはまだありません",
+   "19df05d390e2c3ae": "すべてのプロジェクトを表示",
++  "eabe513e5f991ea7": "未読の返信はありません",
++  "4f63b4353aab2c8a": "保留中のリクエストはありません",
+   "2c9a9539e606d4fd": "選択した環境にスレッドはありません",
+   "84fa7d3765db7e84": "スレッドはまだありません",
+   "5a1318ba39deca58": [{ "i": 1, "v": "v" }, " は", " ", { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }, " にインストールされていないため、ここでのリクエストにはあなた自身の GitHub ログインと、その低いレート制限が使われます。"],
+@@ -4342,6 +4344,10 @@
+   "516ba3b741c07f77": "ターミナルの起動入力が無効です",
+   "49413c094f376c9d": "この環境は使用量を報告できませんでした。",
+   "78a3c5c5e2ef4710": "この接続ではスレッドやプロジェクトを変更できません。",
++  "0248aafb0b288517": "会話の表示",
++  "585819e58407f97f": "あなたの番",
++  "f8666e8d0ae79995": "未読",
++  "0828e16ed5e29dc6": "子スレッドの表示を切り替える",
+   "6299380f954608f7": "この環境に接続できませんでした。もう一度お試しください。",
+   "697606d455431465": "このサインインリンクは不完全です",
+   "f3232d0fa98c4014": "このページを閉じて、エージェントからもう一度サインインを開始してください。",
+@@ -4710,10 +4716,7 @@
+   "4c363d865e9f082e": "プロジェクトを選択",
+   "348af08b0abfeedd": "プロジェクトを追加",
+   "1bbfd30a652f7e0f": "またはプロジェクトなしで開始",
+-  "f003a9f95602d5f5": [{ "i": 1, "v": "v" }, " して開始"],
+-  "99c183d2407cd36d": "開始するにはプロジェクトを追加してください",
+-  "90f531e74be9f1ea": [["project"], " で何を作りますか？"],
+-  "e89f7d6b263386e0": "何を作りましょうか？",
++  "ff7034f2ac0398ef": "何に取り組みましょうか？",
+   "2c283e575bd29741": "メディア",
+   "b03fcaabf3fbb5a4": "スクリーンショットを表示",
+   "f25f86888fdd2484": "アクセシビリティ JSON を表示",
+@@ -11908,8 +11911,10 @@
+   "5d79960ab601b701": "ショートカットを選択",
+   "2fbd421139ce3c29": "戻る",
+   "c4828c33d09ed09c": "進む",
+-  "18600b36873c0a35": "T3 Code ホーム",
++  "12e347d37d0c47de": "Talos ホーム",
+   "5afc832c2b411877": "Wrapped 2026",
++  "9d05421baf6e6d4b": "ローカル",
++  "1aca617d7bf65114": "リモート",
+   "aba2fe3ecdb4e1ed": [["count", "plural", { "other": [["count"], " 個の添付ファイル"] }]],
+   "edb38fdc9f7c97fa": "未送信の下書き",
+   "90a349d827d1dcf5": "下書きを破棄",
+diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
+index 99f70945..e45dda2f 100644
+--- a/apps/web/src/i18n/translations/ko.json
++++ b/apps/web/src/i18n/translations/ko.json
+@@ -3049,6 +3049,8 @@
+   "08ff4b5e32bc46b8": "일치하는 프로젝트가 없습니다.",
+   "6392f9e0f61ae70c": "아직 프로젝트가 없습니다",
+   "19df05d390e2c3ae": "모든 프로젝트 표시",
++  "eabe513e5f991ea7": "읽을 답변이 없습니다",
++  "4f63b4353aab2c8a": "대기 중인 요청 없음",
+   "2c9a9539e606d4fd": "선택한 환경에 스레드가 없습니다",
+   "84fa7d3765db7e84": "아직 스레드가 없습니다",
+   "5a1318ba39deca58": [{ "i": 1, "v": "v" }, "이(가)", " ", { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }, "에 설치되어 있지 않아 여기서는 요청에 내 GitHub 로그인과 그보다 낮은 속도 제한이 적용됩니다."],
+@@ -3580,6 +3582,10 @@
+   "516ba3b741c07f77": "잘못된 터미널 실행 입력",
+   "49413c094f376c9d": "이 환경에서 사용량을 보고할 수 없습니다.",
+   "78a3c5c5e2ef4710": "이 연결로는 스레드나 프로젝트를 변경할 수 없습니다.",
++  "0248aafb0b288517": "대화 보기",
++  "585819e58407f97f": "내 차례",
++  "f8666e8d0ae79995": "읽을 답변",
++  "0828e16ed5e29dc6": "하위 스레드 표시 또는 숨기기",
+   "6299380f954608f7": "이 환경에 연결할 수 없습니다. 다시 시도하세요.",
+   "697606d455431465": "이 로그인 링크가 불완전합니다",
+   "f3232d0fa98c4014": "이 페이지를 닫고 에이전트에서 로그인을 다시 시작하세요.",
+@@ -3948,10 +3954,7 @@
+   "4c363d865e9f082e": "프로젝트 선택",
+   "348af08b0abfeedd": "프로젝트 추가",
+   "1bbfd30a652f7e0f": "또는 프로젝트 없이 시작",
+-  "f003a9f95602d5f5": [{ "i": 1, "v": "v" }, " 후 시작하세요"],
+-  "99c183d2407cd36d": "시작하려면 프로젝트를 추가하세요",
+-  "90f531e74be9f1ea": [["project"], "에서 무엇을 만들까요?"],
+-  "e89f7d6b263386e0": "무엇을 만들어 볼까요?",
++  "ff7034f2ac0398ef": "어떤 작업을 할까요?",
+   "2c283e575bd29741": "미디어",
+   "b03fcaabf3fbb5a4": "스크린샷 표시",
+   "f25f86888fdd2484": "접근성 JSON 표시",
+@@ -11072,8 +11075,10 @@
+   "5d79960ab601b701": "단축키 선택",
+   "2fbd421139ce3c29": "뒤로",
+   "c4828c33d09ed09c": "앞으로",
+-  "18600b36873c0a35": "T3 Code 홈",
++  "12e347d37d0c47de": "Talos 홈",
+   "5afc832c2b411877": "Wrapped 2026",
++  "9d05421baf6e6d4b": "로컬",
++  "1aca617d7bf65114": "원격",
+   "aba2fe3ecdb4e1ed": [["count", "plural", { "other": ["첨부 파일 ", ["count"], "개"] }]],
+   "edb38fdc9f7c97fa": "보내지 않은 초안",
+   "90a349d827d1dcf5": "초안 삭제",
+diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
+index 80931a66..b890029c 100644
+--- a/apps/web/src/i18n/translations/pl.json
++++ b/apps/web/src/i18n/translations/pl.json
+@@ -4184,6 +4184,8 @@
+   "08ff4b5e32bc46b8": "Brak pasujących projektów.",
+   "6392f9e0f61ae70c": "Nie ma jeszcze projektów",
+   "19df05d390e2c3ae": "Pokaż wszystkie projekty",
++  "eabe513e5f991ea7": "Brak odpowiedzi do przejrzenia",
++  "4f63b4353aab2c8a": "Brak oczekujących próśb",
+   "2c9a9539e606d4fd": "Brak wątków w wybranych środowiskach",
+   "84fa7d3765db7e84": "Nie ma jeszcze wątków",
+   "5a1318ba39deca58": [{ "i": 1, "v": "v" }, " nie jest zainstalowany na", " ", { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }, ", więc żądania tutaj używają Twojego własnego loginu GitHub i jego niższego limitu żądań."],
+@@ -4772,6 +4774,10 @@
+   "516ba3b741c07f77": "Nieprawidłowe dane wejściowe uruchomienia terminala",
+   "49413c094f376c9d": "To środowisko nie mogło zgłosić użycia.",
+   "78a3c5c5e2ef4710": "To połączenie nie może zmieniać wątków ani projektów.",
++  "0248aafb0b288517": "Widok rozmów",
++  "585819e58407f97f": "Twoja kolej",
++  "f8666e8d0ae79995": "Do wglądu",
++  "0828e16ed5e29dc6": "Pokaż lub ukryj wątki podrzędne",
+   "6299380f954608f7": "Nie udało się dotrzeć do tego środowiska. Spróbuj ponownie.",
+   "697606d455431465": "Ten link logowania jest niekompletny",
+   "f3232d0fa98c4014": "Zamknij tę stronę i rozpocznij logowanie ponownie ze swojego agenta.",
+@@ -5145,10 +5151,7 @@
+   "4c363d865e9f082e": "Wybierz projekt",
+   "348af08b0abfeedd": "Dodaj projekt",
+   "1bbfd30a652f7e0f": "albo zacznij bez projektu",
+-  "f003a9f95602d5f5": [{ "i": 1, "v": "v" }, " aby rozpocząć"],
+-  "99c183d2407cd36d": "Dodaj projekt, aby rozpocząć",
+-  "90f531e74be9f1ea": ["Co mamy zbudować w ", ["project"], "?"],
+-  "e89f7d6b263386e0": "Co mamy zbudować?",
++  "ff7034f2ac0398ef": "Nad czym pracujemy?",
+   "2c283e575bd29741": "Multimedia",
+   "b03fcaabf3fbb5a4": "Pokaż zrzut ekranu",
+   "f25f86888fdd2484": "Pokaż JSON dostępności",
+@@ -12522,8 +12525,10 @@
+   "5d79960ab601b701": "Wybierz skrót",
+   "2fbd421139ce3c29": "Wstecz",
+   "c4828c33d09ed09c": "Do przodu",
+-  "18600b36873c0a35": "Strona główna T3 Code",
++  "12e347d37d0c47de": "Strona główna Talos",
+   "5afc832c2b411877": "Wrapped 2026",
++  "9d05421baf6e6d4b": "Lokalnie",
++  "1aca617d7bf65114": "Zdalnie",
+   "aba2fe3ecdb4e1ed": [["count", "plural", { "few": [["count"], " załączniki"], "many": [["count"], " załączników"], "one": [["count"], " załącznik"], "other": [["count"], " załączników"] }]],
+   "edb38fdc9f7c97fa": "Niewysłany szkic",
+   "90a349d827d1dcf5": "Odrzuć szkic",
+diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
+index 5e9a7fe2..8bd5b200 100644
+--- a/apps/web/src/i18n/translations/pt-BR.json
++++ b/apps/web/src/i18n/translations/pt-BR.json
+@@ -3665,6 +3665,8 @@
+   "08ff4b5e32bc46b8": "Nenhum projeto correspondente.",
+   "6392f9e0f61ae70c": "Nenhum projeto ainda",
+   "19df05d390e2c3ae": "Mostrar todos os projetos",
++  "eabe513e5f991ea7": "Nenhuma resposta para ler",
++  "4f63b4353aab2c8a": "Nenhuma solicitação pendente",
+   "2c9a9539e606d4fd": "Nenhuma thread nos ambientes selecionados",
+   "84fa7d3765db7e84": "Nenhuma thread ainda",
+   "5a1318ba39deca58": [{ "i": 1, "v": "v" }, " não está instalado em", " ", { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }, ", então as solicitações aqui usam seu próprio login do GitHub e o limite de taxa menor dele."],
+@@ -4232,6 +4234,10 @@
+   "516ba3b741c07f77": "Entrada de inicialização do terminal inválida",
+   "49413c094f376c9d": "Este ambiente não conseguiu informar o uso.",
+   "78a3c5c5e2ef4710": "Esta conexão não pode alterar threads nem projetos.",
++  "0248aafb0b288517": "Visualização de conversas",
++  "585819e58407f97f": "Sua vez",
++  "f8666e8d0ae79995": "Para ler",
++  "0828e16ed5e29dc6": "Mostrar ou ocultar conversas secundárias",
+   "6299380f954608f7": "Não foi possível acessar este ambiente. Tente novamente.",
+   "697606d455431465": "Este link de login está incompleto",
+   "f3232d0fa98c4014": "Feche esta página e inicie o login novamente pelo seu agente.",
+@@ -4600,10 +4606,7 @@
+   "4c363d865e9f082e": "Escolha um projeto",
+   "348af08b0abfeedd": "Adicione um projeto",
+   "1bbfd30a652f7e0f": "ou comece sem projeto",
+-  "f003a9f95602d5f5": [{ "i": 1, "v": "v" }, " para começar"],
+-  "99c183d2407cd36d": "Adicione um projeto para começar",
+-  "90f531e74be9f1ea": ["O que vamos construir em ", ["project"], "?"],
+-  "e89f7d6b263386e0": "O que vamos construir?",
++  "ff7034f2ac0398ef": "Em que vamos trabalhar?",
+   "2c283e575bd29741": "Mídia",
+   "b03fcaabf3fbb5a4": "Mostrar captura de tela",
+   "f25f86888fdd2484": "Mostrar JSON de acessibilidade",
+@@ -11790,8 +11793,10 @@
+   "5d79960ab601b701": "Escolher atalho",
+   "2fbd421139ce3c29": "Voltar",
+   "c4828c33d09ed09c": "Avançar",
+-  "18600b36873c0a35": "Início do T3 Code",
++  "12e347d37d0c47de": "Início do Talos",
+   "5afc832c2b411877": "Wrapped 2026",
++  "9d05421baf6e6d4b": "Local",
++  "1aca617d7bf65114": "Remoto",
+   "aba2fe3ecdb4e1ed": [["count", "plural", { "one": [["count"], " anexo"], "other": [["count"], " anexos"] }]],
+   "edb38fdc9f7c97fa": "Rascunho não enviado",
+   "90a349d827d1dcf5": "Descartar rascunho",
+diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
+index ead24dd3..9583905f 100644
+--- a/apps/web/src/i18n/translations/ru.json
++++ b/apps/web/src/i18n/translations/ru.json
+@@ -4012,6 +4012,8 @@
+   "08ff4b5e32bc46b8": "Нет подходящих проектов.",
+   "6392f9e0f61ae70c": "Проектов пока нет",
+   "19df05d390e2c3ae": "Показать все проекты",
++  "eabe513e5f991ea7": "Нет ответов для просмотра",
++  "4f63b4353aab2c8a": "Нет ожидающих запросов",
+   "2c9a9539e606d4fd": "В выбранных окружениях нет тредов",
+   "84fa7d3765db7e84": "Тредов пока нет",
+   "5a1318ba39deca58": [{ "i": 1, "v": "v" }, " не установлено в", " ", { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }, ", поэтому запросы здесь идут от вашего логина GitHub с более низким лимитом."],
+@@ -4644,6 +4646,10 @@
+   "516ba3b741c07f77": "Некорректные данные запуска терминала",
+   "49413c094f376c9d": "Окружение не смогло сообщить данные использования.",
+   "78a3c5c5e2ef4710": "Это подключение не может изменять треды или проекты.",
++  "0248aafb0b288517": "Вид бесед",
++  "585819e58407f97f": "Ваш ход",
++  "f8666e8d0ae79995": "Прочитать",
++  "0828e16ed5e29dc6": "Показать или скрыть дочерние ветки",
+   "6299380f954608f7": "Не удалось связаться с окружением. Повторите попытку.",
+   "697606d455431465": "Ссылка для входа неполная",
+   "f3232d0fa98c4014": "Закройте эту страницу и снова начните вход из своего агента.",
+@@ -5033,10 +5039,7 @@
+   "4c363d865e9f082e": "Выберите проект",
+   "348af08b0abfeedd": "Добавьте проект",
+   "1bbfd30a652f7e0f": "или начните без проекта",
+-  "f003a9f95602d5f5": [{ "i": 1, "v": "v" }, ", чтобы начать"],
+-  "99c183d2407cd36d": "Добавьте проект, чтобы начать",
+-  "90f531e74be9f1ea": ["Что будем создавать в ", ["project"], "?"],
+-  "e89f7d6b263386e0": "Что будем делать?",
++  "ff7034f2ac0398ef": "Над чем работаем?",
+   "2c283e575bd29741": "Медиа",
+   "b03fcaabf3fbb5a4": "Показать скриншот",
+   "f25f86888fdd2484": "Показать JSON специальных возможностей",
+@@ -12480,8 +12483,10 @@
+   "5d79960ab601b701": "Выбрать сочетание",
+   "2fbd421139ce3c29": "Назад",
+   "c4828c33d09ed09c": "Вперёд",
+-  "18600b36873c0a35": "Главная T3 Code",
++  "12e347d37d0c47de": "Главная страница Talos",
+   "5afc832c2b411877": "Wrapped 2026",
++  "9d05421baf6e6d4b": "Локально",
++  "1aca617d7bf65114": "Удалённо",
+   "aba2fe3ecdb4e1ed": [["count", "plural", { "few": [["count"], " вложения"], "many": [["count"], " вложений"], "one": [["count"], " вложение"], "other": [["count"], " вложения"] }]],
+   "edb38fdc9f7c97fa": "Неотправленный черновик",
+   "90a349d827d1dcf5": "Удалить черновик",
+diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
+index 567a6dec..c2fc7ad3 100644
+--- a/apps/web/src/i18n/translations/sv.json
++++ b/apps/web/src/i18n/translations/sv.json
+@@ -3471,6 +3471,8 @@
+   "08ff4b5e32bc46b8": "Inga matchande projekt.",
+   "6392f9e0f61ae70c": "Inga projekt än",
+   "19df05d390e2c3ae": "Visa alla projekt",
++  "eabe513e5f991ea7": "Inga svar att läsa",
++  "4f63b4353aab2c8a": "Inga väntande förfrågningar",
+   "2c9a9539e606d4fd": "Inga trådar i de valda miljöerna",
+   "84fa7d3765db7e84": "Inga trådar än",
+   "5a1318ba39deca58": [{ "i": 1, "v": "v" }, " är inte installerad på", " ", { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }, ", så begäranden här använder din egen GitHub-inloggning och dess lägre hastighetsgräns."],
+@@ -4026,6 +4028,10 @@
+   "516ba3b741c07f77": "Ogiltig indata för terminalstart",
+   "49413c094f376c9d": "Den här miljön kunde inte rapportera användning.",
+   "78a3c5c5e2ef4710": "Den här anslutningen kan inte ändra trådar eller projekt.",
++  "0248aafb0b288517": "Konversationsvy",
++  "585819e58407f97f": "Din tur",
++  "f8666e8d0ae79995": "Att läsa",
++  "0828e16ed5e29dc6": "Visa eller dölj undertrådar",
+   "6299380f954608f7": "Kunde inte nå den här miljön. Försök igen.",
+   "697606d455431465": "Den här inloggningslänken är ofullständig",
+   "f3232d0fa98c4014": "Stäng den här sidan och starta inloggningen igen från din agent.",
+@@ -4394,10 +4400,7 @@
+   "4c363d865e9f082e": "Välj ett projekt",
+   "348af08b0abfeedd": "Lägg till ett projekt",
+   "1bbfd30a652f7e0f": "eller starta utan projekt",
+-  "f003a9f95602d5f5": [{ "i": 1, "v": "v" }, " för att starta"],
+-  "99c183d2407cd36d": "Lägg till ett projekt för att starta",
+-  "90f531e74be9f1ea": ["Vad ska vi bygga i ", ["project"], "?"],
+-  "e89f7d6b263386e0": "Vad ska vi bygga?",
++  "ff7034f2ac0398ef": "Vad jobbar vi med?",
+   "2c283e575bd29741": "Media",
+   "b03fcaabf3fbb5a4": "Visa skärmbild",
+   "f25f86888fdd2484": "Visa tillgänglighets-JSON",
+@@ -11572,8 +11575,10 @@
+   "5d79960ab601b701": "Välj kortkommando",
+   "2fbd421139ce3c29": "Gå tillbaka",
+   "c4828c33d09ed09c": "Gå framåt",
+-  "18600b36873c0a35": "T3 Code start",
++  "12e347d37d0c47de": "Startsida för Talos",
+   "5afc832c2b411877": "Wrapped 2026",
++  "9d05421baf6e6d4b": "Lokalt",
++  "1aca617d7bf65114": "På distans",
+   "aba2fe3ecdb4e1ed": [["count", "plural", { "one": [["count"], " bilaga"], "other": [["count"], " bilagor"] }]],
+   "edb38fdc9f7c97fa": "Ej skickat utkast",
+   "90a349d827d1dcf5": "Kasta utkast",
+diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
+index 49e2ffd2..b0bac512 100644
+--- a/apps/web/src/i18n/translations/zh.json
++++ b/apps/web/src/i18n/translations/zh.json
+@@ -2846,6 +2846,8 @@
+   "08ff4b5e32bc46b8": "没有匹配的项目。",
+   "6392f9e0f61ae70c": "暂无项目",
+   "19df05d390e2c3ae": "显示所有项目",
++  "eabe513e5f991ea7": "没有待查看的回复",
++  "4f63b4353aab2c8a": "没有待处理的请求",
+   "2c9a9539e606d4fd": "所选环境中暂无会话",
+   "84fa7d3765db7e84": "暂无会话",
+   "5a1318ba39deca58": [{ "i": 1, "v": "v" }, " 未安装在", " ", { "t": "span", "i": 2, "c": { "i": 3, "v": "v" } }, " 上，因此这里的请求会使用你自己的 GitHub 登录及其较低的速率限制。"],
+@@ -3377,6 +3379,10 @@
+   "516ba3b741c07f77": "无效的终端启动参数",
+   "49413c094f376c9d": "此环境无法报告用量。",
+   "78a3c5c5e2ef4710": "此连接无法更改会话或项目。",
++  "0248aafb0b288517": "对话视图",
++  "585819e58407f97f": "等你处理",
++  "f8666e8d0ae79995": "待查看",
++  "0828e16ed5e29dc6": "显示或隐藏子对话",
+   "6299380f954608f7": "无法访问此环境。请重试。",
+   "697606d455431465": "此登录链接不完整",
+   "f3232d0fa98c4014": "请关闭此页面，然后从你的智能体重新发起登录。",
+@@ -3745,10 +3751,7 @@
+   "4c363d865e9f082e": "选择项目",
+   "348af08b0abfeedd": "添加项目",
+   "1bbfd30a652f7e0f": "或不使用项目开始",
+-  "f003a9f95602d5f5": [{ "i": 1, "v": "v" }, " 以开始"],
+-  "99c183d2407cd36d": "添加一个项目以开始",
+-  "90f531e74be9f1ea": ["要在 ", ["project"], " 中构建什么？"],
+-  "e89f7d6b263386e0": "我们要构建什么？",
++  "ff7034f2ac0398ef": "今天要做什么？",
+   "2c283e575bd29741": "媒体",
+   "b03fcaabf3fbb5a4": "显示截图",
+   "f25f86888fdd2484": "显示无障碍 JSON",
+@@ -10856,8 +10859,10 @@
+   "5d79960ab601b701": "选择快捷键",
+   "2fbd421139ce3c29": "后退",
+   "c4828c33d09ed09c": "前进",
+-  "18600b36873c0a35": "T3 Code 首页",
++  "12e347d37d0c47de": "Talos 主页",
+   "5afc832c2b411877": "Wrapped 2026",
++  "9d05421baf6e6d4b": "本地",
++  "1aca617d7bf65114": "远程",
+   "aba2fe3ecdb4e1ed": [["count", "plural", { "other": [["count"], " 个附件"] }]],
+   "edb38fdc9f7c97fa": "未发送的草稿",
+   "90a349d827d1dcf5": "丢弃草稿",
+diff --git a/apps/web/src/index.css b/apps/web/src/index.css
+index 318598b5..76ef4357 100644
+--- a/apps/web/src/index.css
++++ b/apps/web/src/index.css
+@@ -1,6 +1,7 @@
+ /* Clerk injects its component styles into the clerk layer (clerkAppearance.cssLayerName). */
+ @layer theme, base, clerk, components, utilities;
+ @import "tailwindcss";
++@import "./talos/talos.css";
+ /* The terminal surface builds its DOM with utility classes from the shared package. */
+ @source "../../../packages/terminal-ghostty/src";
+ 
+diff --git a/apps/web/src/state/orchestration.ts b/apps/web/src/state/orchestration.ts
+index 07bad4c6..3f76d8d6 100644
+--- a/apps/web/src/state/orchestration.ts
++++ b/apps/web/src/state/orchestration.ts
+@@ -13,3 +13,8 @@ export const threadTitlesRead = createEnvironmentRpcCommand(connectionAtomRuntim
+   label: "environment-data:orchestration:thread-titles-read",
+   tag: ORCHESTRATION_V2_WS_METHODS.getThreadTitles,
+ });
++
++export const lireMessagesTalos = createEnvironmentRpcCommand(connectionAtomRuntime, {
++  label: "environment-data:orchestration:talos-messages",
++  tag: ORCHESTRATION_V2_WS_METHODS.getThreadProjection,
++});
+diff --git a/apps/web/src/themePalette.ts b/apps/web/src/themePalette.ts
+index 92977d0a..f746a0d2 100644
+--- a/apps/web/src/themePalette.ts
++++ b/apps/web/src/themePalette.ts
+@@ -1,4 +1,5 @@
+ import type { EnvironmentTheme } from "@t3tools/contracts/server";
++import themeTalos from "./talos/talos.json";
+ import * as Equal from "effect/Equal";
+ import * as Option from "effect/Option";
+ import * as Schema from "effect/Schema";
+@@ -544,6 +545,7 @@ function applyContextChipVariables(root: HTMLElement, colors: ThemeColors): void
+ }
+ 
+ const BUILT_IN_THEME_DEFINITIONS: ReadonlyArray<ThemeDefinition> = BUILT_IN_THEMES;
++const talos = parseSharedThemeFile(themeTalos);
+ 
+ export function getThemeDefinition(theme: ThemePreference): ThemeDefinition | null {
+   const themeId = themeIdFromPreference(theme);
+@@ -851,7 +853,8 @@ export function applyThemePalette(theme: ThemePreference, appearance?: ThemeAppe
+   if (!root?.style) return;
+ 
+   setThemePreviewAppearance(null);
+-  const palette = getThemeDefinition(theme);
++  const chosen = getThemeDefinition(theme);
++  const palette = (!chosen || chosen.id === "t3-code") && appearance === "dark" ? talos : chosen;
+   setAppliedThemeSyntax(palette?.syntax);
+   applyThemeCss(palette?.css);
+   applyThemeBackground(palette?.id);
+diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
+index 94835a36..3b3f50b8 100644
+--- a/apps/web/vite.config.ts
++++ b/apps/web/vite.config.ts
+@@ -395,7 +395,7 @@ function bootstrapTitlePlugin(): Plugin {
+         hostedAppChannel: configuredHostedAppChannel,
+         development,
+       });
+-      const title = formatAppDisplayName({ baseName: "T3 Code", stageLabel });
++      const title = formatAppDisplayName({ baseName: "Talos", stageLabel });
+       return html.replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`);
+     },
+   };

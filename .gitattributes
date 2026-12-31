@@ -1,0 +1,5 @@
+*.patch -text whitespace=-blank-at-eol,-blank-at-eof
+*.mjs text eol=lf
+*.tsx text eol=lf
+*.ts text eol=lf
+*.css text eol=lf
